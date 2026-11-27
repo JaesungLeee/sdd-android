@@ -9,7 +9,7 @@ import { check } from "../src/commands/check.js";
 import { docChecklist, docComplete, docNew } from "../src/commands/doc.js";
 import { init } from "../src/commands/init.js";
 import { promptInit } from "../src/commands/init-prompt.js";
-import { changelogBetween, upgrade } from "../src/commands/upgrade.js";
+import { changelogBetween, formatUpgrade, upgrade } from "../src/commands/upgrade.js";
 import { parseTasks, setChecked, validateTasks, countTasks } from "../src/core/breakdown.js";
 import { readManifest } from "../src/core/manifest.js";
 import { classifyPath, docFileName, docPath, openRepo, Refusal } from "../src/core/repo.js";
@@ -729,5 +729,190 @@ describe("upgrade", () => {
     expect(between).toMatch(/^## \[0\.4\.0\] - \d{4}-\d{2}-\d{2}\n\n### Added\n/);
     expect(between).not.toContain("## [0.3.0]");
     expect(between).not.toContain("작성 규칙");
+  });
+});
+
+describe("upgrade: 기획서의 옛 이름", () => {
+  let target: string;
+  let newAssets: string;
+  const today = { today: "2026-10-04" };
+  const at = (...parts: string[]) => path.join(target, ...parts);
+  const run = () => upgrade({ target, assets: assetsFromDir(newAssets), bundlePath: path.join(newAssets, "..", "sdd-android.mjs"), version: "0.6.0" });
+  const OLD_SKILL = "---\nname: {{skill:prd}}\n---\nPRD를 쓴다.\n";
+  const NEW_SKILL = "---\nname: {{skill:proposal}}\n---\n기획서를 쓴다.\n";
+
+  /** 0.5.0으로 설치하고 PRD, 완료된 spec까지 만든 저장소. 접두사는 sdd다. */
+  beforeEach(() => {
+    const oldPkg = tempDir("pkg-old");
+    const oldAssets = makeAssets(oldPkg);
+    fs.mkdirSync(path.join(oldAssets, "ko", "skills", "prd"), { recursive: true });
+    fs.writeFileSync(path.join(oldAssets, "ko", "skills", "prd", "SKILL.md"), OLD_SKILL);
+    fs.renameSync(path.join(oldAssets, "ko", "templates", "project-proposal.md"), path.join(oldAssets, "ko", "templates", "prd.md"));
+    fs.writeFileSync(path.join(oldPkg, "sdd-android.mjs"), "// bundle\n");
+    target = gitRepo();
+    init({ target, language: "ko", prefix: "sdd", assets: assetsFromDir(oldAssets), bundlePath: path.join(oldPkg, "sdd-android.mjs"), version: "0.5.0", homeDir: tempDir("home") });
+    implSetup(openRepo(target), { lint: "none" });
+
+    // 문서는 지금의 명령으로 만든 뒤 옛 이름으로 옮긴다. 본문과 해시는 그때와 같다.
+    const repo = openRepo(target);
+    fs.writeFileSync(at(".sdd-android", "templates", "project-proposal.md"), TEMPLATES["project-proposal"] as string);
+    docNew(repo, "proposal", undefined, today);
+    docComplete(repo, "proposal", undefined, today);
+    fs.rmSync(at(".sdd-android", "templates", "project-proposal.md"));
+    docNew(repo, "spec", "login", today);
+    const checklist = docPath(repo, "checklist", "login");
+    fs.writeFileSync(checklist, fs.readFileSync(checklist, "utf8").replace("- [ ]", "- [x]"));
+    docChecklist(repo, "login");
+    docComplete(repo, "spec", "login", { ...today, depends: ["CLI-001"] });
+    fs.renameSync(at("docs", "project-proposal.md"), at("docs", "prd.md"));
+    fs.renameSync(at(".sdd-android", "hashes", "project-proposal.md.hash"), at(".sdd-android", "hashes", "prd.md.hash"));
+    const spec = at("docs", "specs", "login", "spec.md");
+    fs.writeFileSync(spec, fs.readFileSync(spec, "utf8").replace("  proposal: {", "  prd: {"));
+
+    const pkg = tempDir("pkg");
+    newAssets = makeAssets(pkg);
+    fs.mkdirSync(path.join(newAssets, "ko", "skills", "proposal"), { recursive: true });
+    fs.writeFileSync(path.join(newAssets, "ko", "skills", "proposal", "SKILL.md"), NEW_SKILL);
+    fs.writeFileSync(path.join(pkg, "sdd-android.mjs"), "// bundle 2\n");
+  });
+
+  it("올리기 전의 check는 옛 이름을 알린다", () => {
+    const { ok, problems } = check(openRepo(target));
+    expect(ok).toBe(false);
+    expect(problems.filter((problem) => /옛 이름/.test(problem.message)).map(({ level, where }) => ({ level, where }))).toEqual([
+      { level: "error", where: "docs/prd.md" },
+      { level: "error", where: ".sdd-android/hashes/prd.md.hash" },
+      { level: "error", where: "docs/specs/login/spec.md" },
+      { level: "warn", where: ".claude/skills/sdd-prd/" },
+    ]);
+    expect(problems[0]?.message).toMatch(/새 이름은 docs\/project-proposal\.md다\. npx sdd-android@latest upgrade/);
+  });
+
+  it("문서, 해시, spec의 기준, 스킬과 템플릿을 새 이름으로 옮기고 check가 통과한다", () => {
+    const body = fs.readFileSync(at("docs", "prd.md"), "utf8");
+    const result = run();
+    expect(result.moved).toEqual([
+      { from: ".claude/skills/sdd-prd/SKILL.md", to: ".claude/skills/sdd-proposal/SKILL.md" },
+      { from: ".sdd-android/templates/prd.md", to: ".sdd-android/templates/project-proposal.md" },
+      { from: "docs/prd.md", to: "docs/project-proposal.md" },
+      { from: ".sdd-android/hashes/prd.md.hash", to: ".sdd-android/hashes/project-proposal.md.hash" },
+    ]);
+    expect(result.rebased).toEqual(["docs/specs/login/spec.md"]);
+    expect(result.unmoved).toEqual([]);
+    expect(result.added).not.toContain(".claude/skills/sdd-proposal/SKILL.md");
+
+    expect(fs.readFileSync(at("docs", "project-proposal.md"), "utf8")).toBe(body);
+    expect(fs.existsSync(at("docs", "prd.md"))).toBe(false);
+    expect(fs.existsSync(at(".claude", "skills", "sdd-prd"))).toBe(false);
+    expect(fs.existsSync(at(".sdd-android", "templates", "prd.md"))).toBe(false);
+    expect(fs.readFileSync(at(".claude", "skills", "sdd-proposal", "SKILL.md"), "utf8")).toContain("name: sdd-proposal");
+    expect(fs.readFileSync(at(".sdd-android", "templates", "project-proposal.md"), "utf8")).toBe(TEMPLATES["project-proposal"]);
+    const spec = fs.readFileSync(at("docs", "specs", "login", "spec.md"), "utf8");
+    expect(spec).toContain("  proposal: { version: 1.0.0, items: [CLI-001] }");
+    expect(spec).not.toContain("prd");
+
+    const files = Object.keys(readManifest(target)?.files ?? {});
+    expect(files).toContain(".claude/skills/sdd-proposal/SKILL.md");
+    expect(files.filter((file) => file.includes("prd"))).toEqual([]);
+    expect(check(openRepo(target))).toEqual({ ok: true, problems: [] });
+  });
+
+  it("고친 스킬은 새 이름으로 옮기고 새 버전을 옆에 둔다", () => {
+    fs.appendFileSync(at(".claude", "skills", "sdd-prd", "SKILL.md"), "내가 더한 줄\n");
+    const result = run();
+    const moved = ".claude/skills/sdd-proposal/SKILL.md";
+    expect(result.moved).toContainEqual({ from: ".claude/skills/sdd-prd/SKILL.md", to: moved });
+    expect(result.kept).toEqual([{ file: moved, next: `${moved}.new` }]);
+    expect(fs.readFileSync(at(moved), "utf8")).toContain("내가 더한 줄");
+    expect(fs.readFileSync(at(`${moved}.new`), "utf8")).toContain("name: sdd-proposal");
+    expect(fs.existsSync(at(".claude", "skills", "sdd-prd"))).toBe(false);
+    expect(check(openRepo(target)).ok).toBe(true);
+  });
+
+  it("두 번 올리면 두 번째에는 바뀌는 것이 없다", () => {
+    fs.appendFileSync(at(".claude", "skills", "sdd-prd", "SKILL.md"), "내가 더한 줄\n");
+    run();
+    const again = run();
+    expect([again.replaced, again.added, again.removed, again.kept, again.restored, again.orphaned, again.moved, again.rebased, again.unmoved].flat()).toEqual([]);
+  });
+
+  it("결과에 옮긴 것과 기준 이름을 바꾼 spec을 보인다", () => {
+    const text = formatUpgrade(run());
+    expect(text).toContain("이름이 바뀌어 옮겼다:\n- .claude/skills/sdd-prd/SKILL.md → .claude/skills/sdd-proposal/SKILL.md");
+    expect(text).toContain("- docs/prd.md → docs/project-proposal.md");
+    expect(text).toContain("spec의 기준 이름을 based_on.proposal로 바꿨다:\n- docs/specs/login/spec.md");
+    expect(text).not.toContain("옮기지 못했다");
+  });
+
+  it("고친 템플릿은 새 이름으로 옮기고 새 버전을 옆에 둔다", () => {
+    fs.appendFileSync(at(".sdd-android", "templates", "prd.md"), "내가 더한 줄\n");
+    const result = run();
+    const moved = ".sdd-android/templates/project-proposal.md";
+    expect(result.moved).toContainEqual({ from: ".sdd-android/templates/prd.md", to: moved });
+    expect(result.kept).toEqual([{ file: moved, next: `${moved}.new` }]);
+    expect(fs.readFileSync(at(moved), "utf8")).toContain("내가 더한 줄");
+    expect(fs.readFileSync(at(`${moved}.new`), "utf8")).toBe(TEMPLATES["project-proposal"]);
+    expect(fs.existsSync(at(".sdd-android", "templates", "prd.md"))).toBe(false);
+  });
+
+  it("새 이름의 스킬이 이미 있으면 고치지 않은 옛 스킬은 지우고 알린다", () => {
+    fs.mkdirSync(at(".claude", "skills", "sdd-proposal"), { recursive: true });
+    fs.writeFileSync(at(".claude", "skills", "sdd-proposal", "SKILL.md"), "내 스킬\n");
+    const result = run();
+    expect(result.removed).toContain(".claude/skills/sdd-prd/SKILL.md");
+    expect(result.moved.map((moved) => moved.from)).not.toContain(".claude/skills/sdd-prd/SKILL.md");
+    expect(result.kept).toContainEqual({ file: ".claude/skills/sdd-proposal/SKILL.md", next: ".claude/skills/sdd-proposal/SKILL.md.new" });
+    expect(fs.existsSync(at(".claude", "skills", "sdd-prd"))).toBe(false);
+  });
+
+  it("새 이름의 스킬이 이미 있으면 고친 옛 스킬은 남기고 한 번만 알린다", () => {
+    fs.appendFileSync(at(".claude", "skills", "sdd-prd", "SKILL.md"), "내가 더한 줄\n");
+    fs.mkdirSync(at(".claude", "skills", "sdd-proposal"), { recursive: true });
+    fs.writeFileSync(at(".claude", "skills", "sdd-proposal", "SKILL.md"), "내 스킬\n");
+    const result = run();
+    expect(result.unmoved).toEqual([{ from: ".claude/skills/sdd-prd/SKILL.md", to: ".claude/skills/sdd-proposal/SKILL.md", reason: "새 이름의 파일이 이미 있다" }]);
+    expect(result.orphaned).toEqual([]);
+    expect(result.removed).not.toContain(".claude/skills/sdd-prd/SKILL.md");
+    expect(fs.readFileSync(at(".claude", "skills", "sdd-prd", "SKILL.md"), "utf8")).toContain("내가 더한 줄");
+  });
+
+  it("based_on.proposal이 이미 있는 spec은 기준 이름을 바꾸지 않고 알린다", () => {
+    const spec = at("docs", "specs", "login", "spec.md");
+    fs.writeFileSync(spec, fs.readFileSync(spec, "utf8").replace("  prd: {", "  proposal: { version: 1.0.0, items: [CLI-002] }\n  prd: {"));
+    const before = fs.readFileSync(spec, "utf8");
+    const result = run();
+    expect(result.rebased).toEqual([]);
+    expect(result.unmoved).toEqual([{ from: "docs/specs/login/spec.md based_on.prd", to: "based_on.proposal", reason: "based_on.proposal이 이미 있다" }]);
+    expect(fs.readFileSync(spec, "utf8")).toBe(before);
+  });
+
+  it("해시 파일이 없는 작성 중 PRD는 문서만 옮긴다", () => {
+    fs.rmSync(at(".sdd-android", "hashes", "prd.md.hash"));
+    const result = run();
+    expect(result.moved).toContainEqual({ from: "docs/prd.md", to: "docs/project-proposal.md" });
+    expect(result.moved.map((moved) => moved.from)).not.toContain(".sdd-android/hashes/prd.md.hash");
+    expect(fs.existsSync(at(".sdd-android", "hashes", "project-proposal.md.hash"))).toBe(false);
+  });
+
+  it("새 이름의 해시 파일만 있어도 문서와 해시를 옮기지 않는다", () => {
+    fs.writeFileSync(at(".sdd-android", "hashes", "project-proposal.md.hash"), "다른 해시\n");
+    const result = run();
+    expect(result.unmoved.map(({ from }) => from)).toEqual(["docs/prd.md", ".sdd-android/hashes/prd.md.hash"]);
+    expect(fs.existsSync(at("docs", "prd.md"))).toBe(true);
+    expect(fs.existsSync(at("docs", "project-proposal.md"))).toBe(false);
+    expect(fs.readFileSync(at(".sdd-android", "hashes", "project-proposal.md.hash"), "utf8")).toBe("다른 해시\n");
+  });
+
+  it("새 이름의 기획서가 이미 있으면 옮기지 않고 알린다", () => {
+    fs.writeFileSync(at("docs", "project-proposal.md"), "# 다른 기획서\n");
+    const result = run();
+    expect(result.unmoved.map(({ from, to }) => ({ from, to }))).toEqual([
+      { from: "docs/prd.md", to: "docs/project-proposal.md" },
+      { from: ".sdd-android/hashes/prd.md.hash", to: ".sdd-android/hashes/project-proposal.md.hash" },
+    ]);
+    expect(result.moved.map((moved) => moved.from)).not.toContain("docs/prd.md");
+    expect(fs.readFileSync(at("docs", "project-proposal.md"), "utf8")).toBe("# 다른 기획서\n");
+    expect(fs.existsSync(at("docs", "prd.md"))).toBe(true);
+    expect(check(openRepo(target)).problems.map((problem) => problem.where)).toContain("docs/prd.md");
   });
 });

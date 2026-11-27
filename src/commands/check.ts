@@ -12,8 +12,10 @@ import { validateSources } from "../openapi/config.js";
 import { readImplChecks, validateImplChecks } from "../core/impl-config.js";
 import { parsePrinciples, verifyToolCheck } from "../core/principles.js";
 import { parse } from "yaml";
+import { skillName } from "../core/skilltext.js";
 import { duplicateItems } from "./doc.js";
 import { figmaStories } from "./impl.js";
+import { legacyProposalFiles } from "./upgrade.js";
 
 export interface Problem {
   level: "error" | "warn";
@@ -41,6 +43,7 @@ export function check(repo: Repo, nodeVersion: string = process.versions.node): 
     add("error", "환경", `Node.js ${MIN_NODE_MAJOR} 이상이 필요하다(지금 ${nodeVersion})`);
   }
   checkInstall(repo, add);
+  checkLegacyNames(repo, add);
 
   const project = { constitution: loadDoc(repo, "constitution"), proposal: loadDoc(repo, "proposal") };
   for (const doc of Object.values(project)) if (doc) checkDoc(repo, doc, add);
@@ -110,6 +113,24 @@ function checkInstall(repo: Repo, add: Add): void {
   }
   checkOpenApi(repo, add);
   checkImpl(repo, add);
+}
+
+/** 기획서의 옛 이름(prd)이 남았는지. upgrade가 옮긴다. 남은 문서는 사슬 판정에 들어가지 않는다. */
+function checkLegacyNames(repo: Repo, add: Add): void {
+  const upgrade = "npx sdd-android@latest upgrade를 실행한다";
+  for (const { from, to } of legacyProposalFiles(repo)) {
+    if (fs.existsSync(path.join(repo.root, from))) add("error", from, `옛 이름이 남아 있다. 새 이름은 ${to}다. ${upgrade}`);
+  }
+  for (const feature of listFeatures(repo)) {
+    const spec = loadDoc(repo, "spec", feature);
+    if (spec?.meta.based_on && Object.hasOwn(spec.meta.based_on, "prd")) {
+      add("error", rel(repo, spec.path), `옛 이름이 남아 있다: based_on.prd. 새 이름은 based_on.proposal이다. ${upgrade}`);
+    }
+  }
+  const skill = path.join(".claude", "skills", skillName("prd", repo.config.prefix));
+  if (fs.existsSync(path.join(repo.root, skill))) {
+    add("warn", `${skill}/`, `옛 이름의 스킬이 남아 있다. 이제 /${skillName("proposal", repo.config.prefix)}을 쓴다. ${upgrade}. 그래도 남으면 고친 내용을 옮긴 뒤 지운다`);
+  }
 }
 
 /** `openapi.sources`의 형식과 `path` 출처의 파일. 네트워크는 쓰지 않는다(구현 설계 「0.4 구현의 진행」). */
