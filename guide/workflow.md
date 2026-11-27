@@ -9,6 +9,7 @@ constitution ─▶ proposal ─▶ spec ─▶ (clarify) ─▶ blueprint ─�
 ```
 
 - constitution과 proposal(기획서)은 프로젝트에 하나씩이다. spec부터는 feature마다 하나씩이다.
+- 기획서는 레포 안에서 새로 쓰거나, 위키처럼 밖에서 만든 것을 가져온다. 아래 「기획서를 가져오기」를 본다.
 - clarify와 analyze는 건너뛸 수 있고 아무 파일도 고치지 않는다.
 - 각 단계는 자기 산출물만 고친다. 상위 문서의 문제를 발견하면 고치지 않고 보고한다. 상위 문서를 고치려면 그 단계를 다시 실행한다.
 - 대화에서 한 말은 힌트일 뿐이다. 단계의 근거는 앞 단계의 문서에 적힌 것만이다.
@@ -93,6 +94,7 @@ constitution ─▶ proposal ─▶ spec ─▶ (clarify) ─▶ blueprint ─�
 - 기획서와 constitution은 항목마다 등급을 매긴다. 항목을 더하거나 지워 목록이 바뀐 것은 항목 밖(`*`)의 PATCH다. 한 항목에만 의존하는 spec은 그 항목의 등급만 따른다.
 - 바뀐 곳은 CLI가 계산한다. 에이전트가 지목하지 않은 항목도 바뀌었으면 기록된다.
 - 개정에서도 작업 ID, 체크 상태, 폐기 이력, 미정 항목의 문답은 보존된다.
+- 가져온 기획서의 버전과 등급은 상위의 규칙을 따른다. 가져오기는 다시 계산하지 않는다.
 
 ### 영향 없음 확인
 
@@ -101,6 +103,37 @@ constitution ─▶ proposal ─▶ spec ─▶ (clarify) ─▶ blueprint ─�
 ### spec의 체크리스트
 
 spec은 완료 전에 `checklist.md`로 검증한다. 체크되지 않은 항목이 있거나, 검증한 뒤 spec 본문이 바뀌었으면 CLI가 완료 기록을 거부한다.
+
+## 기획서를 가져오기
+
+기획서를 팀의 위키에서 만들면 Android는 그것을 받아 spec부터 잇는다.
+
+```sh
+npx sdd-android doc import proposal https://github.com/{조직}/{저장소}/blob/main/proposal/project-proposal.md
+```
+
+- 받은 파일을 그대로 `docs/project-proposal.md`에 저장하고 본문 해시를 기록한다. frontmatter를 다시 쓰지 않는다.
+- 받기 전에 형식을 본다. 키가 `version`, `status`, `created`, `updated`, `revisions`뿐인지, `status: created`이고 버전이 1.0.0 이상인지, 개정 기록의 버전이 등급대로 오르는지, 항목 ID가 겹치지 않는지. 하나라도 어긋나면 모두 알리고 아무것도 쓰지 않는다. 새 항목과 지운 항목의 등급 하한은 직전 본문이 없어 보지 않는다. 상위의 CI가 본다.
+- 지금의 기획서와의 관계에 따라 처리한다.
+
+| 관계 | 처리 |
+|---|---|
+| 기획서가 없다 | 저장한다 |
+| 같은 버전, 같은 본문 | 쓰지 않는다 |
+| 같은 버전, 다른 본문 | 거부한다 |
+| 지금의 개정 기록을 그대로 잇는 높은 버전 | 저장하고 뒤처진 spec을 알린다. 바뀐 항목이 새 개정 기록에 없으면 경고한다 |
+| 낮은 버전이거나 개정 기록이 다르다 | 거부한다. `--restart`면 체인을 새로 시작한다 |
+| 작성 중(draft) | 거부한다. `--restart`면 덮어쓴다 |
+| 기록된 뒤 레포 안에서 고쳤다 | `--restart`여도 거부한다. 되돌리거나 버린 뒤 가져온다 |
+
+- URL 출처는 `.sdd-android/config.yaml`의 `proposal.source`에 기록된다. 그 뒤로는 `doc import proposal`만 쳐도 되고, 기획서를 레포 안에서 고치는 명령과 쓰기는 막힌다.
+
+### 체인을 새로 시작하기
+
+상위에서 기획서를 처음부터 다시 만들었으면 지금의 기획서를 잇지 않는다. `--restart`로 가져온다.
+
+1. `doc import proposal --restart`가 기획서를 바꾸고 모든 spec의 `based_on.proposal`을 비운다. 본문은 그대로라 spec의 버전과 checklist는 유지된다.
+2. spec마다 판정이 "기준 버전 비어 있음"이 된다. feature마다 `/spec`의 영향 없음 확인으로 새 기획서에서 의존 항목을 다시 고르고 `doc confirm spec <feature> --depends <ID,…>`로 기준을 다시 건다.
 
 ## 병합 뒤 정리
 

@@ -2,6 +2,7 @@ import { FINAL_ID, parseTasks } from "../core/breakdown.js";
 import { judgeChain, RELATIONS, type Action, type RelationResult, type Verdict } from "../core/chain.js";
 import { readCheckpoint } from "../core/checkpoint.js";
 import type { DocKind } from "../core/hash.js";
+import { proposalSource } from "../core/proposal-source.js";
 import { isFeatureStage, isStage, listFeatures, loadDocs, toStates, type Repo, type Stage } from "../core/repo.js";
 
 /** 게이트를 판정하는 단계. `implement`는 문서를 만들지 않지만 breakdown을 입력으로 삼는 착수 게이트가 있다. */
@@ -31,6 +32,8 @@ export interface GateResult {
   reasons: GateReason[];
   /** 이 단계의 산출물이 상위에 대해 뒤처진 정도. 이 단계가 풀 대상이라 막는 사유가 아니다. */
   own: RelationResult[];
+  /** proposal 단계에서 기획서를 가져오는 출처. 있으면 레포 안에서 쓰지 않고 가져온다. */
+  source?: string;
 }
 
 const WEIGHT: Record<Action, number> = { pass: 0, report: 0, confirm: 1, block: 2 };
@@ -78,6 +81,7 @@ export function stageGate(repo: Repo, stage: Stage, feature?: string): GateResul
     if (WEIGHT[reason.action] > WEIGHT[action]) action = reason.action as GateResult["action"];
   }
 
+  const source = stage === "proposal" ? proposalSource(repo) : undefined;
   return {
     stage,
     feature,
@@ -85,6 +89,7 @@ export function stageGate(repo: Repo, stage: Stage, feature?: string): GateResul
     action,
     reasons,
     own: target ? chain.filter((result) => result.lower === stage) : [],
+    ...(source ? { source } : {}),
   };
 }
 
@@ -185,7 +190,8 @@ export function formatGate(results: GateResult[]): string {
   for (const result of results) {
     const name = result.feature ?? result.stage;
     const confirmed = "confirmed" in result && result.confirmed ? " — 체크포인트의 결정을 따른다" : "";
-    lines.push(`- ${name}: ${ACTION_TEXT[result.action]} (${MODE_TEXT[result.mode]})${confirmed}`);
+    const source = result.source ? ` — 출처: ${result.source} (가져오기)` : "";
+    lines.push(`- ${name}: ${ACTION_TEXT[result.action]} (${MODE_TEXT[result.mode]})${confirmed}${source}`);
     for (const reason of result.reasons) lines.push(`  - ${describeReason(reason)}`);
     for (const own of result.own) {
       if (own.verdict !== "match") lines.push(`  - 이 문서: ${own.upper}에 대해 ${VERDICT_TEXT[own.verdict]}`);

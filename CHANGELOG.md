@@ -14,6 +14,12 @@
 
 > 올린 뒤: `upgrade`가 `docs/prd.md`를 `docs/project-proposal.md`로, 해시 파일과 spec의 `based_on.prd`도 새 이름으로 옮긴다. 옮긴 파일을 커밋한다. `/prd` 대신 `/proposal`을 쓴다.
 
+### Added
+
+- `doc import proposal [출처]`: 위키처럼 밖에서 만든 기획서를 URL이나 파일에서 가져온다. GitHub 화면 주소는 raw 주소로 바꾼다. 받은 파일을 그대로 저장하고, 형식이 맞지 않으면 문제를 모두 알린 뒤 아무것도 쓰지 않는다. 같은 체인의 다음 버전이면 뒤처진 spec을 알린다. `/proposal import <출처>`로도 한다.
+- URL에서 가져오면 `.sdd-android/config.yaml`의 `proposal.source`에 기록되고 다음부터 출처를 생략할 수 있다. 출처가 있으면 기획서를 레포 안에서 고치는 명령과 쓰기가 막히고, `gate proposal`과 `status`가 출처를 보인다. `check`가 출처의 형식을 본다.
+- `doc import proposal --restart`: 지금의 기획서를 잇지 않는 기획서로 체인을 새로 시작한다. 모든 spec의 기획서 기준이 비워지고, `/spec`의 영향 없음 확인으로 의존 항목을 다시 고른다.
+
 ### Changed
 
 - PRD를 위키와 같은 이름의 기획서로 바꿨다. 문서는 `docs/project-proposal.md`, 스킬은 `/proposal`, 템플릿은 `.sdd-android/templates/project-proposal.md`, 단계 이름은 `proposal`이다(`doc new proposal`, `gate proposal`). spec의 기준은 `based_on.proposal`에 적는다. 옛 단계 이름 `prd`를 주면 새 이름을 알리고 거부한다.

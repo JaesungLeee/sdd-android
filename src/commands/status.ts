@@ -3,6 +3,7 @@ import { judgeChain, type RelationResult } from "../core/chain.js";
 import { countTasks, FINAL_ID, parseTasks } from "../core/breakdown.js";
 import { checkpointPath } from "../core/checkpoint.js";
 import type { DocKind } from "../core/hash.js";
+import { proposalSource } from "../core/proposal-source.js";
 import { listFeatures, loadDoc, loadDocs, toStates, type LoadedDoc, type Repo } from "../core/repo.js";
 import { countPrinciples, parsePrinciples, type PrincipleCount } from "../core/principles.js";
 import { countChecks } from "./doc.js";
@@ -29,6 +30,8 @@ export interface StatusResult {
   project: Partial<Record<DocKind, DocSummary>>;
   /** constitution의 원칙을 무엇이 판정하는지. 도구의 규칙이 아닌 것은 LLM의 감사에 기댄다. */
   principles?: PrincipleCount;
+  /** 기획서를 가져오는 출처. 있으면 기획서는 레포 밖에서 만든 것이다. */
+  source?: string;
   features: FeatureStatus[];
 }
 
@@ -71,7 +74,8 @@ export function status(repo: Repo, only?: string): StatusResult {
     }
     features.push(feature);
   }
-  return { project, ...(principles && principles.total > 0 ? { principles } : {}), features };
+  const source = proposalSource(repo);
+  return { project, ...(principles && principles.total > 0 ? { principles } : {}), ...(source ? { source } : {}), features };
 }
 
 function describeDoc(kind: string, doc: DocSummary | undefined): string {
@@ -88,7 +92,8 @@ export function formatStatus(result: StatusResult): string {
     const { total, tool, audit, unspecified } = result.principles;
     lines.push(`  원칙 ${total}: 도구 검사 ${tool}, 감사 ${audit}${unspecified > 0 ? `, 검사 미지정 ${unspecified}` : ""}`);
   }
-  lines.push(describeDoc("proposal", result.project.proposal));
+  lines.push(describeDoc("proposal", result.project.proposal) + (result.source ? " (가져옴)" : ""));
+  if (result.source) lines.push(`  출처: ${result.source}`);
   for (const feature of result.features) {
     lines.push("", `[${feature.name}]`);
     for (const kind of ["spec", "blueprint", "breakdown"] as const) {

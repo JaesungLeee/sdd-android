@@ -16,6 +16,7 @@ import {
   type RecordResult,
 } from "./commands/doc.js";
 import { check, formatCheck } from "./commands/check.js";
+import { docImport, formatImport } from "./commands/proposal-import.js";
 import { fixCheck, formatFixCheck } from "./commands/fix.js";
 import { formatGate, gateAll, isGateStage, verdictText, type GateStage } from "./commands/gate.js";
 import { figmaSetup, figmaShow, formatFigmaSetup, formatFigmaShow } from "./commands/figma.js";
@@ -72,6 +73,7 @@ const USAGE = `sdd-android <명령>
   doc revise <단계> [feature]      개정을 기록한다 (--grade)
   doc confirm <단계> [feature]     영향 없음을 기록한다
   doc restore <단계> [feature]     병합 뒤 메타데이터와 해시를 HEAD 쪽으로 되돌린다 (--from)
+  doc import proposal [출처]       밖에서 만든 기획서를 URL이나 파일에서 가져온다. 출처가 없으면 기록된 proposal.source (--restart)
   doc checklist <feature>          체크리스트의 상태를 기록한다
   figma show|setup                 Figma 서버 설정과 읽기 도구의 권한 (--server, --name)
   hook write                       쓰기 hook (입력은 표준 입력의 JSON)
@@ -92,11 +94,12 @@ const USAGE = `sdd-android <명령>
   openapi operations               출처마다 문서를 조회해 오퍼레이션 목록을 낸다 (--source, --filter)
   openapi show <오퍼레이션>…       고른 오퍼레이션의 파라미터, 요청, 응답을 펼친다. operationId나 "METHOD /path" (--source)
 
-옵션: --json, --acknowledged, --grade <등급|항목=등급>, --depends <ID,ID>, --root <경로>, --version`;
+옵션: --json, --acknowledged, --restart, --grade <등급|항목=등급>, --depends <ID,ID>, --root <경로>, --version`;
 
 const OPTIONS = {
   json: { type: "boolean", default: false },
   acknowledged: { type: "boolean", default: false },
+  restart: { type: "boolean", default: false },
   grade: { type: "string", multiple: true, default: [] as string[] },
   depends: { type: "string" },
   root: { type: "string" },
@@ -437,6 +440,11 @@ ${formatOpenApiSources(result.sources)}`, data: result };
       return { text: `checklist: ${result.status} (${result.checked}/${result.total})`, data: result };
     }
     const stage = requireStage(first);
+    if (action === "import") {
+      if (stage !== "proposal") throw new Refusal(`doc import는 proposal 단계만 받는다(받은 값: ${stage})`);
+      const result = await docImport(repo, second, { restart: values.restart });
+      return { text: formatImport(result), data: result };
+    }
     switch (action) {
       case "new": {
         const result = docNew(repo, stage, second, write);

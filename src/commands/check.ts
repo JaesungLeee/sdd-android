@@ -12,6 +12,7 @@ import { validateSources } from "../openapi/config.js";
 import { readImplChecks, validateImplChecks } from "../core/impl-config.js";
 import { parsePrinciples, verifyToolCheck } from "../core/principles.js";
 import { parse } from "yaml";
+import { proposalShapeProblem, readProposalConfig, readProposalSourceRaw } from "../core/proposal-source.js";
 import { skillName } from "../core/skilltext.js";
 import { duplicateItems } from "./doc.js";
 import { figmaStories } from "./impl.js";
@@ -44,6 +45,7 @@ export function check(repo: Repo, nodeVersion: string = process.versions.node): 
   }
   checkInstall(repo, add);
   checkLegacyNames(repo, add);
+  checkProposalSource(repo, add);
 
   const project = { constitution: loadDoc(repo, "constitution"), proposal: loadDoc(repo, "proposal") };
   for (const doc of Object.values(project)) if (doc) checkDoc(repo, doc, add);
@@ -113,6 +115,20 @@ function checkInstall(repo: Repo, add: Add): void {
   }
   checkOpenApi(repo, add);
   checkImpl(repo, add);
+}
+
+/** `proposal.source`의 형식. 가져오기는 http(s) 주소만 기록한다. 네트워크는 쓰지 않는다. */
+function checkProposalSource(repo: Repo, add: Add): void {
+  const shape = proposalShapeProblem(readProposalConfig(repo));
+  if (shape) {
+    add("error", ".sdd-android/config.yaml", shape);
+    return;
+  }
+  const raw = readProposalSourceRaw(repo);
+  if (raw === undefined) return;
+  if (typeof raw !== "string" || !/^https?:\/\/\S+$/i.test(raw.trim())) {
+    add("error", ".sdd-android/config.yaml", `proposal.source가 http(s) 주소가 아니다: ${String(raw)}. doc import proposal <URL>로 다시 기록하거나 지운다`);
+  }
 }
 
 /** 기획서의 옛 이름(prd)이 남았는지. upgrade가 옮긴다. 남은 문서는 사슬 판정에 들어가지 않는다. */
