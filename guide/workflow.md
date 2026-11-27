@@ -126,7 +126,10 @@ npx sdd-android@latest upgrade
 | 새 버전에 없고 고치지 않았다 | 지운다 |
 | 새 버전에 없고 고쳤다 | 남기고 알린다 |
 
-- 사용자의 산출물(`docs/`)은 건드리지 않는다.
+- 사용자의 산출물(`docs/`)은 건드리지 않는다. 예외는 0.5.x 이하에서 만든 PRD다. 이름이 기획서로 바뀌어 아래를 옮긴다.
+  - `docs/prd.md`를 `docs/project-proposal.md`로, `.sdd-android/hashes/prd.md.hash`를 `project-proposal.md.hash`로 옮긴다. 새 이름의 파일이 이미 있으면 옮기지 않고 알린다.
+  - spec의 `based_on.prd`를 `based_on.proposal`로 바꾼다. frontmatter만 다시 쓰고 본문은 그대로라 해시와 checklist가 유지된다.
+  - `/prd` 스킬과 `templates/prd.md`는 새 이름(`/proposal`, `templates/project-proposal.md`)으로 바꾼다. 고친 파일은 새 이름으로 옮기고 새 버전을 `.new`로 옆에 둔다.
 - 변경 내역을 설치된 버전부터 새 버전까지 보여 준다.
 - 낮은 버전으로는 내리지 않는다.
 

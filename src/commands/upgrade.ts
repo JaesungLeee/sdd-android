@@ -3,7 +3,8 @@ import path from "node:path";
 import type { Assets } from "../core/assets.js";
 import { LAUNCHER_PATH, markExecutable } from "../core/launcher.js";
 import { hashContent, readManifest, writeManifest, type Manifest } from "../core/manifest.js";
-import { openRepo, Refusal } from "../core/repo.js";
+import { docPath, hashPath, listFeatures, loadDoc, openRepo, Refusal, writeDoc, type Repo } from "../core/repo.js";
+import { skillName } from "../core/skilltext.js";
 import { compareVersions, isVersion } from "../core/version.js";
 import { coreFiles } from "./init.js";
 
@@ -32,6 +33,12 @@ export interface UpgradeResult {
   removed: string[];
   /** 새 버전에서 빠졌지만 사용자가 고쳐서 남긴 파일. */
   orphaned: string[];
+  /** 이름이 바뀌어 옮긴 파일. 기획서와 해시 파일, 스킬과 템플릿이다. 고친 스킬과 템플릿은 `kept`에도 든다. */
+  moved: { from: string; to: string }[];
+  /** 기준의 이름을 `based_on.prd`에서 `based_on.proposal`로 바꾼 spec. */
+  rebased: string[];
+  /** 새 이름이 이미 있어 옮기지 못한 것과 그 이유. */
+  unmoved: { from: string; to: string; reason: string }[];
   changes: string;
 }
 
@@ -62,6 +69,7 @@ export function changelogBetween(changelog: string, from: string, to: string): s
  * 설치된 파일을 새 버전으로 올린다(PRD CLI-002).
  * 사용자가 고치지 않은 파일은 바꾸고, 고친 파일은 그대로 둔 채 새 버전을 `.new`로 옆에 둔다.
  * 사용자 산출물(`docs/` 아래)과 설정은 건드리지 않는다.
+ * 예외는 이름이 바뀐 기획서다. 문서와 해시 파일을 새 이름으로 옮기고 spec의 기준 이름을 바꾼다. 본문은 그대로라 해시가 유지된다.
  */
 export function upgrade(options: UpgradeOptions): UpgradeResult {
   const { target } = options;
@@ -88,6 +96,9 @@ export function upgrade(options: UpgradeOptions): UpgradeResult {
     kept: [],
     removed: [],
     orphaned: [],
+    moved: [],
+    rebased: [],
+    unmoved: [],
     changes: options.changelog ? changelogBetween(options.changelog, manifest.version, options.version) : "",
   };
   const next: Manifest = { version: options.version, files: {} };
@@ -103,7 +114,48 @@ export function upgrade(options: UpgradeOptions): UpgradeResult {
     return fs.existsSync(file) ? hashContent(fs.readFileSync(file)) : undefined;
   };
 
+  // 이름이 바뀐 설치 파일. 고치지 않았으면 지우고 아래에서 새 이름으로 쓴다. 고쳤으면 사용자의 파일을 새 이름으로 옮긴다.
+  const handled = new Set<string>();
+  // 여기서 다룬 옛 이름. 아래의 설치 기록 점검에서 다시 알리지 않는다.
+  const handledOld = new Set<string>();
+  for (const [from, to] of renamedFiles(config.prefix)) {
+    const recorded = manifest.files[from];
+    const current = currentHash(from);
+    const content = files.get(to);
+    // 설치 기록에 없는 옛 이름의 파일은 사용자의 것이다. 건드리지 않는다.
+    if (!recorded || current === undefined || content === undefined) continue;
+    handledOld.add(from);
+    const unmodified = recorded.sha256 === current;
+    if (currentHash(to) !== undefined) {
+      // 새 이름의 파일은 아래에서 여느 설치 파일처럼 다룬다.
+      if (unmodified) {
+        removeFile(target, from);
+        result.removed.push(from);
+      } else {
+        result.unmoved.push({ from, to, reason: "새 이름의 파일이 이미 있다" });
+      }
+      continue;
+    }
+    const incoming = hashContent(content);
+    if (unmodified) {
+      removeFile(target, from);
+      write(to, content);
+    } else {
+      fs.mkdirSync(path.dirname(path.join(target, to)), { recursive: true });
+      fs.renameSync(path.join(target, from), path.join(target, to));
+      removeEmptyDir(target, from);
+      if (current !== incoming) {
+        write(`${to}.new`, content);
+        result.kept.push({ file: to, next: `${to}.new` });
+      }
+    }
+    result.moved.push({ from, to });
+    next.files[to] = { sha256: incoming };
+    handled.add(to);
+  }
+
   for (const [rel, content] of files) {
+    if (handled.has(rel)) continue;
     const recorded = manifest.files[rel];
     const incoming = hashContent(content);
     const current = currentHash(rel);
@@ -126,13 +178,11 @@ export function upgrade(options: UpgradeOptions): UpgradeResult {
   }
 
   for (const [rel, recorded] of Object.entries(manifest.files)) {
-    if (files.has(rel)) continue;
+    if (files.has(rel) || handledOld.has(rel)) continue;
     const current = currentHash(rel);
     if (current === undefined) continue;
     if (current === recorded.sha256) {
-      fs.rmSync(path.join(target, rel));
-      const dir = path.dirname(path.join(target, rel));
-      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+      removeFile(target, rel);
       result.removed.push(rel);
     } else {
       result.orphaned.push(rel);
@@ -140,7 +190,69 @@ export function upgrade(options: UpgradeOptions): UpgradeResult {
   }
 
   writeManifest(target, next);
+  migrateProposal(openRepo(target), result);
   return result;
+}
+
+/** 옛 이름에서 새 이름으로 바뀐 설치 파일. 저장소 루트에서 본 경로다. */
+function renamedFiles(prefix: string): [string, string][] {
+  return [
+    [`.claude/skills/${skillName("prd", prefix)}/SKILL.md`, `.claude/skills/${skillName("proposal", prefix)}/SKILL.md`],
+    [".sdd-android/templates/prd.md", ".sdd-android/templates/project-proposal.md"],
+  ];
+}
+
+/** 옛 이름의 기획서 문서와 해시 파일. `check`도 이것으로 남은 것을 찾는다. */
+export function legacyProposalFiles(repo: Repo): { from: string; to: string }[] {
+  const rel = (file: string) => path.relative(repo.root, file);
+  const doc = docPath(repo, "proposal");
+  const hash = hashPath(repo, "proposal");
+  return [
+    { from: rel(path.join(path.dirname(doc), "prd.md")), to: rel(doc) },
+    { from: rel(path.join(path.dirname(hash), "prd.md.hash")), to: rel(hash) },
+  ];
+}
+
+/** 기획서의 옛 이름을 새 이름으로 옮긴다. 문서와 해시 파일은 함께 옮긴다. 하나만 옮기면 미기록 변경이 된다. */
+function migrateProposal(repo: Repo, result: UpgradeResult): void {
+  const exists = (rel: string) => fs.existsSync(path.join(repo.root, rel));
+  const legacy = legacyProposalFiles(repo);
+  const pairs = legacy.filter((pair) => exists(pair.from));
+  // 새 이름의 문서나 해시 파일이 하나라도 있으면 둘 다 옮기지 않는다. 옛 해시가 다른 문서에 붙지 않게 한다.
+  if (pairs.length > 0 && legacy.some((pair) => exists(pair.to))) {
+    for (const pair of pairs) result.unmoved.push({ ...pair, reason: "새 이름의 기획서가 이미 있다. 둘을 비교해 하나를 남긴다" });
+  } else {
+    for (const pair of pairs) {
+      fs.mkdirSync(path.dirname(path.join(repo.root, pair.to)), { recursive: true });
+      fs.renameSync(path.join(repo.root, pair.from), path.join(repo.root, pair.to));
+      result.moved.push(pair);
+    }
+  }
+
+  for (const feature of listFeatures(repo)) {
+    const spec = loadDoc(repo, "spec", feature);
+    const bases = spec?.meta.based_on;
+    if (!spec || spec.parsed.error || !bases || !Object.hasOwn(bases, "prd")) continue;
+    const where = path.relative(repo.root, spec.path);
+    if (Object.hasOwn(bases, "proposal")) {
+      result.unmoved.push({ from: `${where} based_on.prd`, to: "based_on.proposal", reason: "based_on.proposal이 이미 있다" });
+      continue;
+    }
+    // 키의 순서를 지킨다. frontmatter만 다시 쓰고 본문은 그대로다.
+    const renamed = Object.fromEntries(Object.entries(bases).map(([name, base]) => [name === "prd" ? "proposal" : name, base]));
+    writeDoc(repo, "spec", feature, { ...spec.meta, based_on: renamed }, spec.body);
+    result.rebased.push(where);
+  }
+}
+
+function removeFile(root: string, rel: string): void {
+  fs.rmSync(path.join(root, rel));
+  removeEmptyDir(root, rel);
+}
+
+function removeEmptyDir(root: string, rel: string): void {
+  const dir = path.dirname(path.join(root, rel));
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
 }
 
 export function formatUpgrade(result: UpgradeResult): string {
@@ -157,6 +269,9 @@ export function formatUpgrade(result: UpgradeResult): string {
   section("지운 파일(새 버전에 없다):", result.removed);
   section("고친 파일이라 그대로 뒀다. 새 버전을 옆에 뒀으니 직접 합친 뒤 .new를 지운다:", result.kept.map((kept) => `${kept.file} (새 버전: ${kept.next})`));
   section("새 버전에 없지만 고친 파일이라 남겼다:", result.orphaned);
+  section("이름이 바뀌어 옮겼다:", result.moved.map((moved) => `${moved.from} → ${moved.to}`));
+  section("spec의 기준 이름을 based_on.proposal로 바꿨다:", result.rebased);
+  section("이름이 바뀌었지만 옮기지 못했다. 직접 정리한 뒤 다시 upgrade를 실행한다:", result.unmoved.map((item) => `${item.from} → ${item.to} (${item.reason})`));
   if (lines.length === 1) lines.push("바뀐 파일이 없다.");
   return lines.join("\n");
 }
