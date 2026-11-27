@@ -11,7 +11,7 @@ import {
   writeProposalSource,
   type ProposalSource,
 } from "../core/proposal-source.js";
-import { docPath, listFeatures, loadDoc, Refusal, writeDoc, writeFile, writeHashes, type Repo } from "../core/repo.js";
+import { docPath, listFeatures, loadDoc, openRepo, Refusal, writeDoc, writeFile, writeHashes, type Repo } from "../core/repo.js";
 import type { Fetch } from "../openapi/spec.js";
 import { bumpVersion, compareVersions, isGrade, isVersion, maxGrade, type Grade } from "../core/version.js";
 import { staleDocs, type StaleDoc } from "./doc.js";
@@ -352,4 +352,53 @@ export function formatImport(result: ImportResult): string {
     for (const warning of result.warnings) lines.push(`- ${warning}`);
   }
   return lines.join("\n");
+}
+
+/** 설치에 이어 한 가져오기의 결과. 실패해도 설치는 그대로라 이유와 다시 할 명령만 남긴다. */
+export interface InitImport {
+  source: string;
+  result?: ImportResult;
+  error?: string;
+  /** 실패했을 때 다시 실행할 명령. */
+  retry?: string;
+}
+
+/** `init --proposal`. 새로 설치한 저장소에 기획서를 가져온다. 거부와 네트워크 오류를 모두 결과로 돌려준다. */
+export async function importAfterInit(root: string, source: string, options: Pick<ImportOptions, "fetch" | "cwd"> = {}): Promise<InitImport> {
+  try {
+    return { source, result: await docImport(openRepo(root), source, options) };
+  } catch (error) {
+    return {
+      source,
+      error: error instanceof Error ? error.message : String(error),
+      retry: retryCommand(root, source, options.cwd ?? process.cwd()),
+    };
+  }
+}
+
+/**
+ * 다시 실행할 명령. 어디서 실행해도 같은 저장소와 같은 파일을 가리키게,
+ * 대상이 작업 디렉터리가 아니면 `--root`를 붙이고 로컬 파일은 절대 경로로 적는다.
+ */
+function retryCommand(root: string, source: string, cwd: string): string {
+  const quote = (text: string): string => (/\s/.test(text) ? `"${text}"` : text);
+  let shown = source.trim();
+  try {
+    const resolved = resolveSource(source, cwd);
+    if (resolved.kind === "file") shown = resolved.location;
+  } catch {
+    // 출처가 비었으면 받은 그대로 보인다.
+  }
+  const rootArg = path.resolve(root) === path.resolve(cwd) ? "" : ` --root ${quote(path.resolve(root))}`;
+  return `npx sdd-android doc import proposal ${quote(shown)}${rootArg}`;
+}
+
+export function formatInitImport(outcome: InitImport): string {
+  if (outcome.result) return formatImport(outcome.result);
+  return [
+    `기획서를 가져오지 못했다: ${outcome.source}`,
+    `이유: ${outcome.error}`,
+    "설치는 끝났고 출처는 기록하지 않았다. 고친 뒤 다시 실행한다:",
+    `  ${outcome.retry}`,
+  ].join("\n");
 }

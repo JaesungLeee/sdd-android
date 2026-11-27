@@ -55,9 +55,9 @@ describe("init과 구현 단계", () => {
     expect(fs.existsSync(path.join(target, ".sdd-android", "extensions"))).toBe(false);
   });
 
-  it("묻는 흐름은 접두사를 받았으면 진행 여부만 묻는다", async () => {
+  it("묻는 흐름은 접두사와 기획서 출처를 받았으면 진행 여부만 묻는다", async () => {
     const asked: string[] = [];
-    const result = await promptInit(options(gitRepo(), { ...CORE, ...ANDROID }), {
+    const result = await promptInit({ ...options(gitRepo(), { ...CORE, ...ANDROID }), proposal: "p.md" }, {
       prefixGiven: true,
       ask: async (q) => {
         asked.push(q);

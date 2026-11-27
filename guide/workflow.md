@@ -127,6 +127,7 @@ npx sdd-android doc import proposal https://github.com/{조직}/{저장소}/blob
 | 기록된 뒤 레포 안에서 고쳤다 | `--restart`여도 거부한다. 되돌리거나 버린 뒤 가져온다 |
 
 - URL 출처는 `.sdd-android/config.yaml`의 `proposal.source`에 기록된다. 그 뒤로는 `doc import proposal`만 쳐도 되고, 기획서를 레포 안에서 고치는 명령과 쓰기는 막힌다.
+- 설치할 때 함께 가져오려면 `npx sdd-android init --proposal <출처>`로 설치하거나, 터미널의 `init`이 묻는 출처에 답한다. 가져오기가 실패해도 설치는 끝난다. 출처는 기록되지 않으니 알려 준 `doc import proposal <출처>`를 다시 친다.
 
 ### 체인을 새로 시작하기
 

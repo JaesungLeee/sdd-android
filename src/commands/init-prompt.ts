@@ -22,6 +22,10 @@ export async function promptInit(base: InitOptions, prompt: PromptOptions): Prom
 
   print(`sdd-android ${options.version}을 ${options.target} 에 설치한다.`);
   if (!prompt.prefixGiven) options.prefix = await askPrefix(options, ask, print, "스킬 이름 접두사 (없으면 Enter): ");
+  if (options.proposal === undefined) {
+    const proposal = (await ask("가져올 기획서 출처 (없으면 Enter): ")).trim();
+    if (proposal) options.proposal = proposal;
+  }
 
   for (;;) {
     const { conflicts } = planInit({ ...options, backup: false });
@@ -46,6 +50,7 @@ export async function promptInit(base: InitOptions, prompt: PromptOptions): Prom
   const skills = plan.skills.map((name) => `/${name}`).join(", ");
   print(`설치할 파일 ${plan.files.size + 2}개. 스킬: ${skills}`);
   if (options.backup) print(`백업으로 옮길 스킬: ${plan.conflicts.skills.join(", ")} (.sdd-android/backup/ 아래)`);
+  if (options.proposal) print(`설치한 뒤 가져올 기획서: ${options.proposal}`);
   return (await confirm(ask, "진행할까? (Y/n): ")) ? options : undefined;
 }
 

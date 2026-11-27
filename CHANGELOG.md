@@ -18,6 +18,7 @@
 
 - `doc import proposal [출처]`: 위키처럼 밖에서 만든 기획서를 URL이나 파일에서 가져온다. GitHub 화면 주소는 raw 주소로 바꾼다. 받은 파일을 그대로 저장하고, 형식이 맞지 않으면 문제를 모두 알린 뒤 아무것도 쓰지 않는다. 같은 체인의 다음 버전이면 뒤처진 spec을 알린다. `/proposal import <출처>`로도 한다.
 - URL에서 가져오면 `.sdd-android/config.yaml`의 `proposal.source`에 기록되고 다음부터 출처를 생략할 수 있다. 출처가 있으면 기획서를 레포 안에서 고치는 명령과 쓰기가 막히고, `gate proposal`과 `status`가 출처를 보인다. `check`가 출처의 형식을 본다.
+- `init --proposal <출처>`: 설치한 뒤 기획서를 바로 가져온다. 터미널의 `init`은 접두사 다음에 가져올 출처를 묻는다. 가져오기가 실패해도 설치는 끝나고, 이유와 다시 칠 명령을 알린다.
 - `doc import proposal --restart`: 지금의 기획서를 잇지 않는 기획서로 체인을 새로 시작한다. 모든 spec의 기획서 기준이 비워지고, `/spec`의 영향 없음 확인으로 의존 항목을 다시 고른다.
 
 ### Changed
