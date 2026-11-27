@@ -9,6 +9,10 @@ import { check } from "../src/commands/check.js";
 import { docChecklist, docComplete, docNew } from "../src/commands/doc.js";
 import { init } from "../src/commands/init.js";
 import { promptInit } from "../src/commands/init-prompt.js";
+import { formatInitImport, importAfterInit, type InitImport } from "../src/commands/proposal-import.js";
+import { initQuietly, SETUP_HINT } from "../src/commands/init-run.js";
+import { proposalSource } from "../src/core/proposal-source.js";
+import type { Fetch } from "../src/openapi/spec.js";
 import { changelogBetween, formatUpgrade, upgrade } from "../src/commands/upgrade.js";
 import { parseTasks, setChecked, validateTasks, countTasks } from "../src/core/breakdown.js";
 import { readManifest } from "../src/core/manifest.js";
@@ -257,6 +261,94 @@ describe("init", () => {
     expect(() => init({ ...options(gitRepo()), backup: true })).toThrow(/사용자 홈/);
   });
 
+  describe("설치에 이은 기획서 가져오기", () => {
+    const URL = "https://example.com/wiki/project-proposal.md";
+    const PROPOSAL = [
+      "---",
+      "version: 1.0.0",
+      "status: created",
+      "created: 2026-10-01",
+      "updated: 2026-10-01",
+      "revisions:",
+      "  - version: 1.0.0",
+      "    date: 2026-10-01",
+      "---",
+      "# 기획서: 예약",
+      "",
+      "### [CLI-001] 설치",
+      "",
+      "설치한다.",
+      "",
+    ].join("\n");
+    const serving = (text: string | undefined): Fetch => async () =>
+      text === undefined ? { ok: false, status: 404, text: async () => "" } : { ok: true, status: 200, text: async () => text };
+
+    it("--proposal이면 설치한 저장소에 기획서를 새로 가져오고 출처를 기록한다", async () => {
+      const target = gitRepo();
+      const { text, data } = await initQuietly({ ...options(target), proposal: URL }, { fetch: serving(PROPOSAL), cwd: target });
+      expect(fs.readFileSync(path.join(target, "docs", "project-proposal.md"), "utf8")).toBe(PROPOSAL);
+      expect(proposalSource(openRepo(target))).toBe(URL);
+      const imported = (data as { import?: InitImport }).import;
+      expect(imported?.error).toBeUndefined();
+      expect(imported?.result).toMatchObject({ mode: "new", version: "1.0.0", recorded: "added" });
+      expect(data).toMatchObject({ skills: ["blueprint", "spec"] });
+      // 설치, 가져오기, 구현 단계 안내 순이다.
+      const installedAt = text.indexOf("sdd-android 0.1.0을 설치했다.");
+      const importedAt = text.indexOf("새로 가져왔다");
+      expect(installedAt).toBe(0);
+      expect(importedAt).toBeGreaterThan(installedAt);
+      expect(text.indexOf(SETUP_HINT)).toBeGreaterThan(importedAt);
+    });
+
+    it("출처가 없으면 가져오지 않고 데이터에 import가 없다", async () => {
+      const target = gitRepo();
+      const fetch: Fetch = async () => {
+        throw new Error("부르면 안 된다");
+      };
+      const { text, data } = await initQuietly(options(target), { fetch });
+      expect(data).not.toHaveProperty("import");
+      expect(text).not.toContain("기획서");
+      expect(fs.existsSync(path.join(target, "docs", "project-proposal.md"))).toBe(false);
+    });
+
+    it("가져오기가 실패해도 설치는 남고 출처는 기록하지 않는다. 다시 실행할 명령을 알린다", async () => {
+      const target = gitRepo();
+      const { text, data } = await initQuietly({ ...options(target), proposal: URL }, { fetch: serving(undefined), cwd: target });
+      const outcome = (data as { import?: InitImport }).import;
+      expect(outcome?.result).toBeUndefined();
+      expect(outcome?.error).toMatch(/404/);
+      expect(outcome?.retry).toBe(`npx sdd-android doc import proposal ${URL}`);
+      expect(text).toContain(outcome!.retry!);
+      expect(text.indexOf("기획서를 가져오지 못했다")).toBeLessThan(text.indexOf(SETUP_HINT));
+      expect(readManifest(target)?.version).toBe("0.1.0");
+      expect(fs.existsSync(path.join(target, "docs", "project-proposal.md"))).toBe(false);
+      expect(proposalSource(openRepo(target))).toBeUndefined();
+    });
+
+    it("대상이 작업 디렉터리가 아니면 다시 할 명령에 --root와 파일의 절대 경로를 적는다", async () => {
+      const target = gitRepo();
+      const elsewhere = tempDir("cwd");
+      const outcome = await importAfterInit(target, "./missing.md", { cwd: elsewhere });
+      expect(outcome.error).toBeDefined();
+      expect(outcome.retry).toBe(`npx sdd-android doc import proposal ${path.join(elsewhere, "missing.md")} --root ${target}`);
+      const remote = await importAfterInit(target, URL, { fetch: serving(undefined), cwd: elsewhere });
+      expect(remote.retry).toBe(`npx sdd-android doc import proposal ${URL} --root ${target}`);
+    });
+
+    it("네트워크 오류도 거부와 같이 결과로 돌려준다", async () => {
+      const target = gitRepo();
+      init(options(target));
+      const outcome = await importAfterInit(target, URL, {
+        fetch: async () => {
+          throw new Error("연결할 수 없다");
+        },
+      });
+      expect(outcome.error).toContain("연결할 수 없다");
+      expect(formatInitImport(outcome)).toContain(outcome.retry!);
+      expect(proposalSource(openRepo(target))).toBeUndefined();
+    });
+  });
+
   describe("묻는 흐름", () => {
     const scripted = (answers: string[]) => {
       const asked: string[] = [];
@@ -277,22 +369,32 @@ describe("init", () => {
       };
     };
 
-    it("접두사와 설치 확인만 묻는다", async () => {
-      const script = scripted(["sdd", ""]);
+    it("접두사, 기획서 출처, 설치 확인을 차례로 묻는다", async () => {
+      const script = scripted(["sdd", "", ""]);
       const chosen = await promptInit(options(gitRepo()), script.prompt(false));
       expect(chosen?.prefix).toBe("sdd");
-      expect(script.asked).toHaveLength(2);
+      expect(chosen?.proposal).toBeUndefined();
+      expect(script.asked).toEqual(["스킬 이름 접두사 (없으면 Enter): ", "가져올 기획서 출처 (없으면 Enter): ", "진행할까? (Y/n): "]);
       expect(script.printed.join("\n")).toContain("/sdd-spec");
+      expect(script.printed.join("\n")).not.toContain("가져올 기획서:");
     });
 
-    it("인자로 준 접두사는 묻지 않고, 확인에서 n이면 그만둔다", async () => {
+    it("기획서 출처를 답하면 설치 옵션에 담고 설치 확인에 보인다", async () => {
+      const script = scripted(["", " https://example.com/p.md ", "y"]);
+      const chosen = await promptInit(options(gitRepo()), script.prompt(false));
+      expect(chosen?.proposal).toBe("https://example.com/p.md");
+      expect(script.printed.join("\n")).toContain("설치한 뒤 가져올 기획서: https://example.com/p.md");
+    });
+
+    it("인자로 준 접두사와 기획서 출처는 묻지 않고, 확인에서 n이면 그만둔다", async () => {
       const script = scripted(["n"]);
-      expect(await promptInit(options(gitRepo(), "sdd"), script.prompt(true))).toBeUndefined();
-      expect(script.asked).toHaveLength(1);
+      expect(await promptInit({ ...options(gitRepo(), "sdd"), proposal: "p.md" }, script.prompt(true))).toBeUndefined();
+      expect(script.asked).toEqual(["진행할까? (Y/n): "]);
+      expect(script.printed.join("\n")).toContain("설치한 뒤 가져올 기획서: p.md");
     });
 
     it("잘못된 접두사는 다시 묻는다", async () => {
-      const script = scripted(["My Prefix", "ok", "y"]);
+      const script = scripted(["My Prefix", "ok", "", "y"]);
       expect((await promptInit(options(gitRepo()), script.prompt(false)))?.prefix).toBe("ok");
     });
 
@@ -301,19 +403,19 @@ describe("init", () => {
       fs.mkdirSync(path.join(target, ".claude", "skills", "spec"), { recursive: true });
       fs.writeFileSync(path.join(target, ".claude", "skills", "spec", "SKILL.md"), "내 스킬\n");
 
-      const byPrefix = await promptInit(options(target), scripted(["", "1", "sdd", "y"]).prompt(false));
+      const byPrefix = await promptInit(options(target), scripted(["", "", "1", "sdd", "y"]).prompt(false));
       expect(byPrefix).toMatchObject({ prefix: "sdd" });
       expect(byPrefix?.backup).toBeUndefined();
 
-      const byBackup = await promptInit(options(target), scripted(["", "2", "y"]).prompt(false));
+      const byBackup = await promptInit(options(target), scripted(["", "", "2", "y"]).prompt(false));
       expect(byBackup).toMatchObject({ prefix: "", backup: true });
 
-      expect(await promptInit(options(target), scripted(["", "q"]).prompt(false))).toBeUndefined();
+      expect(await promptInit(options(target), scripted(["", "", "q"]).prompt(false))).toBeUndefined();
     });
 
     it("사용자 홈의 스킬과 겹치면 백업을 고를 수 없다", async () => {
       fs.mkdirSync(path.join(home, ".claude", "skills", "spec"), { recursive: true });
-      const script = scripted(["", "2", "1", "sdd", "y"]);
+      const script = scripted(["", "", "2", "1", "sdd", "y"]);
       expect((await promptInit(options(gitRepo()), script.prompt(false)))?.prefix).toBe("sdd");
       expect(script.printed.join("\n")).not.toContain("백업으로 옮기고");
       expect(script.asked.join("\n")).not.toContain("2)");

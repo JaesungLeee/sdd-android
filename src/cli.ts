@@ -16,7 +16,8 @@ import {
   type RecordResult,
 } from "./commands/doc.js";
 import { check, formatCheck } from "./commands/check.js";
-import { docImport, formatImport } from "./commands/proposal-import.js";
+import { docImport, formatImport, formatInitImport } from "./commands/proposal-import.js";
+import { FIGMA_HINT, formatInit, initData, initQuietly, installAndImport, SETUP_HINT } from "./commands/init-run.js";
 import { fixCheck, formatFixCheck } from "./commands/fix.js";
 import { formatGate, gateAll, isGateStage, verdictText, type GateStage } from "./commands/gate.js";
 import { figmaSetup, figmaShow, formatFigmaSetup, formatFigmaShow } from "./commands/figma.js";
@@ -48,7 +49,7 @@ import {
 import { isCheck, type Check } from "./core/checkpoint.js";
 import { implSetup, isMachineCheck, MACHINE_CHECKS, type MachineCheck, type SetupResult } from "./core/impl-config.js";
 import { loadAssets } from "./core/assets.js";
-import { init, type InitOptions } from "./commands/init.js";
+import type { InitOptions } from "./commands/init.js";
 import { confirm, promptInit } from "./commands/init-prompt.js";
 import { promptImplSetup, type SetupPromptOptions } from "./commands/impl-setup-prompt.js";
 import { formatStatus, status } from "./commands/status.js";
@@ -62,7 +63,7 @@ import { VERSION } from "./version.js";
 
 const USAGE = `sdd-android <명령>
 
-  init                             이 저장소에 설치한다 (--language, --prefix, --yes)
+  init                             이 저장소에 설치한다 (--language, --prefix, --proposal <출처>, --yes)
   upgrade                          설치된 파일을 이 버전으로 올린다
   status [feature]                 진행 상태와 버전 체인 판정
   check                            설치와 문서에 깨진 곳이 없는지 검사한다
@@ -124,6 +125,7 @@ const OPTIONS = {
   "no-test": { type: "string" },
   language: { type: "string", default: "ko" },
   prefix: { type: "string" },
+  proposal: { type: "string" },
   yes: { type: "boolean", short: "y", default: false },
   server: { type: "string" },
   name: { type: "string" },
@@ -518,14 +520,14 @@ function formatSetup(result: SetupResult): string {
   return ["구현 단계의 검사 명령 (.sdd-android/config.yaml의 impl.checks):", ...lines, ...notes].join("\n");
 }
 
-const SETUP_HINT = "구현 단계를 쓰기 전에 터미널에서 sdd-android impl setup을 실행해 검사 명령을 정한다. 프로젝트에서 찾은 도구를 보여 주고 묻는다.";
-
 /**
  * 설치. 터미널에서 실행했고 `--yes`가 없으면 묻고, 아니면 인자와 기본값으로 진행한다.
+ * 기획서 출처가 있으면 설치한 뒤 가져온다. 가져오기가 실패해도 설치는 성공으로 끝낸다.
  * 물어서 설치했으면 이어서 구현 단계의 검사 명령도 정할지 묻는다.
  */
 async function runInit(argv: string[]): Promise<{ text: string; data: unknown }> {
   const { values } = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
+  const proposal = values.proposal?.trim();
   const base: InitOptions = {
     target: path.resolve(values.root ?? process.cwd()),
     language: values.language,
@@ -534,16 +536,16 @@ async function runInit(argv: string[]): Promise<{ text: string; data: unknown }>
     bundlePath: SELF,
     version: VERSION,
     today: localDate(),
+    ...(proposal ? { proposal } : {}),
   };
-  if (!interactive(values)) {
-    const result = init(base);
-    return { text: [formatInit(result), SETUP_HINT, FIGMA_HINT].join("\n"), data: result };
-  }
+  if (!interactive(values)) return initQuietly(base);
   return withTerminal(async (prompt) => {
     const options = await promptInit(base, { ...prompt, prefixGiven: values.prefix !== undefined });
     if (!options) return { text: "설치하지 않았다.", data: { installed: false } };
-    const result = init(options);
-    prompt.print(formatInit(result));
+    const done = await installAndImport(options);
+    prompt.print(formatInit(done.installed, VERSION));
+    if (done.imported) prompt.print(`\n${formatInitImport(done.imported)}`);
+    const result = initData(done);
     if (!(await confirm(prompt.ask, "\n구현 단계가 돌릴 검사 명령(빌드, Lint, 테스트)을 지금 정할까? (Y/n): "))) {
       return { text: [SETUP_HINT, FIGMA_HINT].join("\n"), data: result };
     }
@@ -551,21 +553,6 @@ async function runInit(argv: string[]): Promise<{ text: string; data: unknown }>
     const setup = implSetup(repo, await promptImplSetup(repo, prompt));
     return { text: ["", formatSetup(setup), "", FIGMA_HINT].join("\n"), data: { ...result, setup } };
   });
-}
-
-const FIGMA_HINT = "Figma를 쓰면 sdd-android figma setup --server desktop|remote --name <등록 이름>으로 서버와 권한을 정한다.";
-
-function formatInit(result: ReturnType<typeof init>): string {
-  const lines = [
-    `sdd-android ${VERSION}을 설치했다.`,
-    ...result.files.map((file) => `- ${file}`),
-    ...result.backedUp.map((moved) => `옮겼다: ${moved.from} → ${moved.to}`),
-    "",
-    result.skills.length > 0
-      ? `첫 단계: /${result.skills.find((name) => name.endsWith("constitution")) ?? result.skills[0]}`
-      : "",
-  ];
-  return lines.join("\n").trimEnd();
 }
 
 async function main(): Promise<void> {

@@ -24,6 +24,8 @@ export interface InitOptions {
   backup?: boolean;
   /** 백업 디렉터리의 이름에 쓰는 날짜. */
   today?: string;
+  /** 설치한 뒤 가져올 기획서의 출처(URL이나 파일). 설치 자체는 쓰지 않는다. */
+  proposal?: string;
 }
 
 export interface InitConflicts {

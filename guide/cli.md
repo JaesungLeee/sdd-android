@@ -12,7 +12,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `init` | 설치. 터미널에서는 접두사를 묻고, 끝에서 구현 단계의 검사 명령(`impl setup`)도 이어서 묻는다. `--language ko`, `--prefix <접두사>`, `--yes`(묻지 않고 기본값) |
+| `init` | 설치. 터미널에서는 접두사와 가져올 기획서 출처를 묻고, 끝에서 구현 단계의 검사 명령(`impl setup`)도 이어서 묻는다. `--language ko`, `--prefix <접두사>`, `--proposal <출처>`(설치한 뒤 `doc import proposal`로 가져온다. 실패해도 설치는 끝나고 다시 칠 명령을 알린다), `--yes`(묻지 않고 기본값) |
 | `upgrade` | 설치된 파일을 실행한 패키지의 버전으로 올린다 |
 | `doc import proposal [출처] [--restart]` | 밖에서 만든 기획서를 URL이나 파일에서 가져온다. GitHub 화면 주소는 raw 주소로 바꾼다. URL은 `proposal.source`에 기록되어 다음부터 출처를 생략한다. `/proposal import <출처>`도 같은 일을 한다. [워크플로](workflow.md#기획서를-가져오기) |
 | `status [feature]` | 문서의 상태, 체크리스트와 작업의 집계, 버전 체인 판정. feature의 구현 중과 구현 완료를 알린다 |
