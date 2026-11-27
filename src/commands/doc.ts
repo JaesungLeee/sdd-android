@@ -6,6 +6,7 @@ import { judgeChain, judgeRelation, RELATIONS, type RelationResult } from "../co
 import { hasConflictMarker, parseDoc, type Meta } from "../core/frontmatter.js";
 import { BODY, diffHashes, hasItems, isUnchanged, OUTSIDE, sha256, type DocKind, type HashDiff } from "../core/hash.js";
 import { normalizeText } from "../core/normalize.js";
+import { assertNotImported } from "../core/proposal-source.js";
 import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
 import {
   assertFeatureName,
@@ -43,6 +44,11 @@ function requireFeature(stage: Stage, feature: string | undefined): string | und
   if (!feature) throw new Refusal(`${stage} 단계에는 feature 이름이 필요하다`);
   assertFeatureName(feature);
   return feature;
+}
+
+/** 출처가 기록된 기획서는 가져오기로만 바꾼다. 레포 안에서 쓰는 명령을 거부한다. */
+function refuseImported(repo: Repo, stage: Stage): void {
+  if (stage === "proposal") assertNotImported(repo);
 }
 
 /** 쓰기 명령은 판정을 다시 한다. 중단이면 언제나, 확인 필요면 인자가 없을 때 거부한다. */
@@ -165,6 +171,7 @@ export interface NewResult {
 /** Flow A의 시작. 템플릿을 복사하고 `draft`로 둔다. */
 export function docNew(repo: Repo, stage: Stage, featureArg: string | undefined, options: WriteOptions): NewResult {
   const feature = requireFeature(stage, featureArg);
+  refuseImported(repo, stage);
   const file = docPath(repo, stage, feature);
   if (fs.existsSync(file)) throw new Refusal(`이미 있는 문서다: ${file}. 고친 뒤 doc changes와 doc revise를 쓴다.`);
   ensureGate(repo, stage, feature, options.acknowledged);
@@ -214,6 +221,7 @@ export function docComplete(
   options: CompleteOptions,
 ): RecordResult {
   const feature = requireFeature(stage, featureArg);
+  refuseImported(repo, stage);
   const doc = requireDoc(repo, stage, feature);
   if (doc.meta.status !== "draft") throw new Refusal("이미 완료된 문서다. 개정은 doc revise로 기록한다.");
   ensureGate(repo, stage, feature, options.acknowledged);
@@ -314,6 +322,7 @@ export function docRevise(
   options: ReviseOptions,
 ): RecordResult {
   const feature = requireFeature(stage, featureArg);
+  refuseImported(repo, stage);
   const doc = requireDoc(repo, stage, feature);
   const { version: previous, diff } = requireCreated(doc);
   const meta: Meta = { ...doc.meta };
@@ -525,6 +534,7 @@ function restoreOne(repo: Repo, kind: DocKind, feature: string | undefined, from
  */
 export function docRestore(repo: Repo, stage: Stage, featureArg: string | undefined, options: RestoreOptions = {}): RestoreResult {
   const feature = requireFeature(stage, featureArg);
+  refuseImported(repo, stage);
   const from = options.from ?? "HEAD";
   const main = restoreOne(repo, stage, feature, from);
   if (!main) throw new Refusal(`문서가 없다: ${docPath(repo, stage, feature)}`);

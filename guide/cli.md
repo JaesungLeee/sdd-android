@@ -14,6 +14,7 @@
 |---|---|
 | `init` | 설치. 터미널에서는 접두사를 묻고, 끝에서 구현 단계의 검사 명령(`impl setup`)도 이어서 묻는다. `--language ko`, `--prefix <접두사>`, `--yes`(묻지 않고 기본값) |
 | `upgrade` | 설치된 파일을 실행한 패키지의 버전으로 올린다 |
+| `doc import proposal [출처] [--restart]` | 밖에서 만든 기획서를 URL이나 파일에서 가져온다. GitHub 화면 주소는 raw 주소로 바꾼다. URL은 `proposal.source`에 기록되어 다음부터 출처를 생략한다. `/proposal import <출처>`도 같은 일을 한다. [워크플로](workflow.md#기획서를-가져오기) |
 | `status [feature]` | 문서의 상태, 체크리스트와 작업의 집계, 버전 체인 판정. feature의 구현 중과 구현 완료를 알린다 |
 | `check` | 설치 점검과 문서의 형식·일관성 검사. 오류가 있으면 1로 끝나고, 경고만 있으면 0이다. CI에 둔다 |
 | `figma show\|setup` | Figma 서버 설정과 읽기 도구의 권한 |
@@ -45,6 +46,7 @@
 |---|---|
 | `--json` | 기계가 읽는 출력. `init`에 주면 묻지 않는다 |
 | `--acknowledged` | 확인 필요 판정을 사용자가 계속하기로 했다는 표시. 중단 판정에서는 이 옵션이 있어도 거부한다 |
+| `--restart` | `doc import proposal`에서 체인을 새로 시작한다. 지금의 기획서를 잇지 않는 기획서나 작성 중인 기획서를 덮어쓰고, 모든 spec의 `based_on.proposal`을 비운다 |
 | `--grade <등급>`, `--grade <항목=등급>` | 개정 등급. 기획서와 constitution은 항목마다(`--grade CLI-001=minor --grade '*'=patch`), 그 밖은 하나(`--grade minor`) |
 | `--depends <ID,ID>` | spec이 의존하는 기획서 항목 |
 | `--root <경로>` | 저장소 루트를 지정한다. 없으면 환경 변수 `SDD_ANDROID_ROOT`를 보고, 그것도 없으면 저장소의 번들은 자기 위치에서, `npx`로 부른 CLI는 작업 디렉터리에서 위로 `.sdd-android/config.yaml`을 찾는다 |
@@ -77,6 +79,13 @@ prefix: ""            # 스킬 이름 접두사
 ```
 
 `openapi.sources`는 [OpenAPI 대조](openapi.md)에, `impl.checks`는 [구현 단계](implementation.md#기계-검사)에 있다.
+
+```yaml
+proposal:
+  source: https://raw.githubusercontent.com/{조직}/{저장소}/main/proposal/project-proposal.md
+```
+
+`proposal.source`는 기획서를 가져오는 출처다. `doc import proposal`이 URL 출처로 가져올 때 적는다. 이 값이 있으면 기획서를 레포 안에서 쓰지 않는다. `doc new`, `doc complete`, `doc revise`, `doc restore`가 기획서에 대해 거부하고, 스킬의 hook이 기획서 쓰기를 막는다. 레포 안에서 다시 쓰려면 이 값을 지운다.
 
 ### `config.local.yaml`
 
@@ -114,4 +123,5 @@ figma:
 - Figma: spec에 Figma 줄이 있는 feature가 있는데 개인 설정이 없으면 경고.
 - OpenAPI: `openapi.sources`의 형식과 `path` 출처의 파일. 네트워크는 쓰지 않는다.
 - 구현 단계: `impl.checks`의 형식. 없으면 경고. 명령은 돌리지 않는다.
+- 기획서의 출처: `proposal.source`가 있으면 http(s) 주소인지. 형식만 보고 네트워크는 쓰지 않는다.
 - constitution: 원칙의 검사 줄의 형식과, 도구 줄이 가리키는 규칙이 설정 파일에 켜져 있는지. 도구로 검사하는 원칙이 있는데 돌릴 명령이 없으면 경고.

@@ -67,6 +67,8 @@ updated: 2026-10-11
 | `based_on` | 상위 문서의 이름을 키로 둔다. spec은 `proposal`, blueprint는 `spec`과 `constitution`, breakdown은 `blueprint`다 |
 | `based_on.*.items` | spec이 의존하는 기획서 항목. 이 항목의 개정만 spec의 뒤처짐이 된다 |
 
+가져온 기획서의 frontmatter는 받은 그대로다. 주석과 줄의 모양도 바꾸지 않는다. 키는 위의 다섯 개(`version`, `status`, `created`, `updated`, `revisions`)만 받는다. GitHub의 raw 주소는 CDN이 캐시하므로, 상위에 올린 직후에는 몇 분 동안 이전 내용이 올 수 있다.
+
 frontmatter는 CLI가 쓴다. 손으로 버전을 올리거나 `based_on`을 고치지 않는다. 본문을 손으로 고친 뒤에는 그 단계의 스킬을 다시 불러 개정을 기록한다. 그러지 않으면 `check`와 다음 단계의 게이트가 미기록 변경으로 잡는다.
 
 ## 항목 ID
