@@ -91,7 +91,7 @@ export function compareLanguages(structures) {
 }
 
 /**
- * 스킬과 템플릿을 `outDir`에 내고, 같은 내용을 `ko/skills/prd/SKILL.md` 꼴의 키로 모아 돌려준다.
+ * 스킬과 템플릿을 `outDir`에 내고, 같은 내용을 `ko/skills/proposal/SKILL.md` 꼴의 키로 모아 돌려준다.
  * 돌려준 것은 번들 안에 넣는다. 디렉터리는 검토용이다.
  */
 export function buildAssets(outDir) {

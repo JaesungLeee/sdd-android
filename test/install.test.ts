@@ -12,7 +12,7 @@ import { promptInit } from "../src/commands/init-prompt.js";
 import { changelogBetween, upgrade } from "../src/commands/upgrade.js";
 import { parseTasks, setChecked, validateTasks, countTasks } from "../src/core/breakdown.js";
 import { readManifest } from "../src/core/manifest.js";
-import { docPath, openRepo, Refusal } from "../src/core/repo.js";
+import { classifyPath, docFileName, docPath, openRepo, Refusal } from "../src/core/repo.js";
 import { splitItems } from "../src/core/items.js";
 import { applyPrefix } from "../src/core/skilltext.js";
 import { implSetup } from "../src/core/impl-config.js";
@@ -26,7 +26,7 @@ const SKILLS: Record<string, string> = {
 };
 
 const TEMPLATES: Record<string, string> = {
-  prd: "# PRD\n\n### [CLI-001] 설치\n\n설치한다.\n",
+  "project-proposal": "# 기획서\n\n### [CLI-001] 설치\n\n설치한다.\n",
   spec: "# 스펙\n",
   checklist: "# 체크리스트\n\n- [ ] 하나\n",
   blueprint: "# 설계\n",
@@ -73,7 +73,7 @@ describe("스킬의 합성", () => {
   it("언어 사이에 스킬, 조각, 포함 순서, 스킬 참조가 다르면 알린다", () => {
     const ko = { fragments: { a: "" }, skills: { spec: { includes: ["a"], refs: ["blueprint"] } } };
     expect(compareLanguages({ ko, en: structuredClone(ko) })).toEqual([]);
-    const en = { fragments: { a: "", b: "" }, skills: { spec: { includes: [], refs: ["prd"] } } };
+    const en = { fragments: { a: "", b: "" }, skills: { spec: { includes: [], refs: ["proposal"] } } };
     expect(compareLanguages({ ko, en })).toHaveLength(3);
   });
 });
@@ -176,7 +176,7 @@ describe("init", () => {
     const manifest = readManifest(target);
     expect(manifest?.version).toBe("0.1.0");
     expect(Object.keys(manifest?.files ?? {})).toEqual([...Object.keys(manifest?.files ?? {})].sort());
-    expect(manifest?.files[".sdd-android/templates/prd.md"]).toEqual({ sha256: expect.any(String) });
+    expect(manifest?.files[".sdd-android/templates/project-proposal.md"]).toEqual({ sha256: expect.any(String) });
   });
 
   it("실행 스크립트는 실행 비트를 갖는다", () => {
@@ -196,7 +196,7 @@ describe("init", () => {
       expect(ran.status, args.join(" ")).toBe(0);
       expect(ran.stdout, args.join(" ")).toContain("Node.js를 찾지 못했다");
     }
-    for (const args of [["check"], ["figma", "setup"], ["doc", "new", "prd"]]) {
+    for (const args of [["check"], ["figma", "setup"], ["doc", "new", "proposal"]]) {
       const ran = run(...args);
       expect(ran.status, args.join(" ")).toBe(127);
       expect(ran.stderr, args.join(" ")).toContain("Node.js를 찾지 못했다");
@@ -348,8 +348,8 @@ describe("check", () => {
 
   it("사슬을 끝까지 만든 저장소에도 문제가 없다", () => {
     const repo = openRepo(target);
-    docNew(repo, "prd", undefined, today);
-    docComplete(repo, "prd", undefined, today);
+    docNew(repo, "proposal", undefined, today);
+    docComplete(repo, "proposal", undefined, today);
     docNew(repo, "spec", "login", today);
     const checklist = docPath(repo, "checklist", "login");
     fs.writeFileSync(checklist, fs.readFileSync(checklist, "utf8").replace("- [ ]", "- [x]"));
@@ -364,12 +364,12 @@ describe("check", () => {
 
   it("설치한 파일이 바뀌면 경고하고, 없어지면 오류로 알린다", () => {
     fs.appendFileSync(path.join(target, ".claude", "skills", "spec", "SKILL.md"), "고침\n");
-    fs.rmSync(path.join(target, ".sdd-android", "templates", "prd.md"));
+    fs.rmSync(path.join(target, ".sdd-android", "templates", "project-proposal.md"));
     const result = check(openRepo(target));
     expect(result.ok).toBe(false);
     expect(result.problems).toEqual([
       { level: "warn", where: ".claude/skills/spec/SKILL.md", message: "설치한 뒤 바뀐 파일이다" },
-      { level: "error", where: ".sdd-android/templates/prd.md", message: "설치된 파일이 없다" },
+      { level: "error", where: ".sdd-android/templates/project-proposal.md", message: "설치된 파일이 없다" },
     ]);
   });
 
@@ -379,35 +379,35 @@ describe("check", () => {
 
   it("미기록 변경, 충돌 표시, 항목 ID 중복을 잡는다", () => {
     const repo = openRepo(target);
-    docNew(repo, "prd", undefined, today);
-    docComplete(repo, "prd", undefined, today);
-    const prd = docPath(repo, "prd");
-    const original = fs.readFileSync(prd, "utf8");
+    docNew(repo, "proposal", undefined, today);
+    docComplete(repo, "proposal", undefined, today);
+    const proposal = docPath(repo, "proposal");
+    const original = fs.readFileSync(proposal, "utf8");
 
-    fs.writeFileSync(prd, original.replace("설치한다.", "몰래 바꿨다."));
+    fs.writeFileSync(proposal, original.replace("설치한다.", "몰래 바꿨다."));
     expect(errors().join()).toMatch(/미기록 변경/);
 
-    fs.writeFileSync(prd, original + "\n### [CLI-001] 또 설치\n");
+    fs.writeFileSync(proposal, original + "\n### [CLI-001] 또 설치\n");
     expect(errors().join()).toMatch(/항목 ID가 중복됐다: CLI-001/);
 
-    fs.writeFileSync(prd, original.replace("version: 1.0.0", "<<<<<<< HEAD\nversion: 1.1.0\n=======\nversion: 1.2.0\n>>>>>>> other"));
+    fs.writeFileSync(proposal, original.replace("version: 1.0.0", "<<<<<<< HEAD\nversion: 1.1.0\n=======\nversion: 1.2.0\n>>>>>>> other"));
     expect(errors().join()).toMatch(/충돌 표시/);
   });
 
   it("버전과 개정 기록이 어긋나거나 기준 버전이 상위에 없으면 잡는다", () => {
     const repo = openRepo(target);
-    docNew(repo, "prd", undefined, today);
-    docComplete(repo, "prd", undefined, today);
+    docNew(repo, "proposal", undefined, today);
+    docComplete(repo, "proposal", undefined, today);
     docNew(repo, "spec", "login", today);
 
-    const prd = docPath(repo, "prd");
-    fs.writeFileSync(prd, fs.readFileSync(prd, "utf8").replace("version: 1.0.0\nstatus", "version: 1.1.0\nstatus"));
+    const proposal = docPath(repo, "proposal");
+    fs.writeFileSync(proposal, fs.readFileSync(proposal, "utf8").replace("version: 1.0.0\nstatus", "version: 1.1.0\nstatus"));
     expect(errors().join("\n")).toMatch(/개정 기록의 마지막 항목과 다르다/);
 
     const spec = docPath(repo, "spec", "login");
     fs.writeFileSync(spec, fs.readFileSync(spec, "utf8").replace("version: 1.0.0", "version: 3.0.0, items: [CLI-777]"));
     const messages = errors().join("\n");
-    expect(messages).toMatch(/기준 버전\(3\.0\.0\)이 prd의 버전/);
+    expect(messages).toMatch(/기준 버전\(3\.0\.0\)이 proposal의 버전/);
     expect(messages).toMatch(/개정 기록에 없다/);
     expect(messages).toMatch(/없던 ID다: CLI-777/);
   });
@@ -440,15 +440,21 @@ describe("번들", () => {
     fs.mkdirSync(sub, { recursive: true });
 
     // 패키지의 CLI를 불러도 저장소의 번들이 일한다.
-    expect(run(sub, "doc", "new", "prd").stdout).toContain("docs/prd.md");
-    expect(run(sub, "doc", "complete", "prd").stdout).toContain("1.0.0");
+    expect(run(sub, "doc", "new", "proposal").stdout).toContain("docs/project-proposal.md");
+    expect(run(sub, "doc", "complete", "proposal").stdout).toContain("1.0.0");
+    // 0.5.0까지의 단계 이름은 별칭으로 받지 않고 새 이름을 알린다.
+    for (const args of [["doc", "new", "prd"], ["gate", "prd"]]) {
+      const old = run(sub, ...args);
+      expect(old.status, args.join(" ")).toBe(1);
+      expect(old.stderr, args.join(" ")).toContain("prd는 proposal로 바뀌었다");
+    }
     expect(run(sub, "doc", "new", "spec", "login").status).toBe(0);
     expect(run(sub, "gate", "blueprint").stdout).toContain("login: 중단");
     const blocked = run(sub, "doc", "new", "blueprint", "login");
     expect(blocked.status).toBe(1);
     expect(blocked.stderr).toContain("상위 미완료");
     expect(run(sub, "check").status).toBe(0);
-    expect(JSON.parse(run(sub, "status", "--json").stdout).project.prd.version).toBe("1.0.0");
+    expect(JSON.parse(run(sub, "status", "--json").stdout).project.proposal.version).toBe("1.0.0");
 
     // 저장소의 번들은 패키지의 assets 디렉터리 없이 돈다. 확장 명령은 없다.
     fs.rmSync(path.join(pkg, "assets"), { recursive: true });
@@ -492,7 +498,7 @@ describe("실린 스킬과 템플릿", () => {
   const languages = [...new Set(Object.keys(built).map((key) => key.split("/")[0]))];
   const skillsDir = path.join(assets, "ko", "skills");
 
-  const DOC_STAGES = ["constitution", "prd", "spec", "blueprint", "breakdown"];
+  const DOC_STAGES = ["constitution", "proposal", "spec", "blueprint", "breakdown"];
   const READ_ONLY = ["clarify", "analyze"];
   /** 구현이 끝난 feature의 수정. spec과 breakdown을 쓰므로 쓰기 hook을 갖는다. */
   const FIX = "fix";
@@ -575,7 +581,7 @@ describe("실린 스킬과 템플릿", () => {
 
   it("문서를 쓰는 단계마다 같은 이름의 템플릿이 있고, 템플릿의 자리표시자는 항목으로 읽히지 않는다", () => {
     for (const name of DOC_STAGES) {
-      const template = fs.readFileSync(path.join(assets, "ko", "templates", `${name}.md`), "utf8");
+      const template = fs.readFileSync(path.join(assets, "ko", "templates", docFileName(name)), "utf8");
       expect(splitItems(template).items.size, name).toBe(0);
     }
   });
@@ -592,16 +598,43 @@ describe("실린 스킬과 템플릿", () => {
     expect(readText(crlf)).toBe("하나\n둘\n");
   });
 
+  it("기획서는 proposal 스킬, project-proposal 템플릿과 문서로 설치된다", () => {
+    const pkg = tempDir("pkg");
+    const bundle = path.join(pkg, "sdd-android.mjs");
+    fs.writeFileSync(bundle, "// bundle\n");
+    const target = gitRepo();
+    init({ target, language: "ko", prefix: "", assets: assetsFromDir(assets), bundlePath: bundle, version: "0.1.0", homeDir: tempDir("home") });
+    const skill = fs.readFileSync(path.join(target, ".claude", "skills", "proposal", "SKILL.md"), "utf8");
+    expect(skill).toContain("name: proposal");
+    expect(skill).toContain("gate proposal");
+    expect(fs.existsSync(path.join(target, ".claude", "skills", "prd"))).toBe(false);
+    const template = fs.readFileSync(path.join(target, ".sdd-android", "templates", "project-proposal.md"), "utf8");
+    expect(template).toContain("# 기획서:");
+    expect(fs.existsSync(path.join(target, ".sdd-android", "templates", "prd.md"))).toBe(false);
+
+    const repo = openRepo(target);
+    docNew(repo, "proposal", undefined, { today: "2026-10-05" });
+    expect(docPath(repo, "proposal")).toBe(path.join(target, "docs", "project-proposal.md"));
+    expect(fs.readFileSync(docPath(repo, "proposal"), "utf8")).toContain(template);
+    expect(classifyPath(repo, path.join(target, "docs", "project-proposal.md"))).toEqual({ stage: "proposal" });
+    expect(classifyPath(repo, path.join(target, "docs", "prd.md"))).toBeUndefined();
+    expect(readManifest(target)?.files[".sdd-android/templates/project-proposal.md"]).toBeDefined();
+
+    docComplete(repo, "proposal", undefined, { today: "2026-10-05" });
+    expect(fs.existsSync(path.join(target, ".sdd-android", "hashes", "project-proposal.md.hash"))).toBe(true);
+    expect(fs.existsSync(path.join(target, ".sdd-android", "hashes", "prd.md.hash"))).toBe(false);
+  });
+
   it("스킬이 가리키는 스킬은 접두사를 붙여 설치된다", () => {
     const pkg = tempDir("pkg");
     const bundle = path.join(pkg, "sdd-android.mjs");
     fs.writeFileSync(bundle, "// bundle\n");
     const target = gitRepo();
     init({ target, language: "ko", prefix: "sdd", assets: assetsFromDir(assets), bundlePath: bundle, version: "0.1.0", homeDir: tempDir("home") });
-    const prd = fs.readFileSync(path.join(target, ".claude", "skills", "sdd-prd", "SKILL.md"), "utf8");
-    expect(prd).toContain("name: sdd-prd");
-    expect(prd).toContain("`/sdd-spec`");
-    expect(prd).not.toContain("{{");
+    const proposal = fs.readFileSync(path.join(target, ".claude", "skills", "sdd-proposal", "SKILL.md"), "utf8");
+    expect(proposal).toContain("name: sdd-proposal");
+    expect(proposal).toContain("`/sdd-spec`");
+    expect(proposal).not.toContain("{{");
   });
 });
 
@@ -662,12 +695,12 @@ describe("upgrade", () => {
   it("없어진 파일은 다시 만들고, 문서와 설정은 건드리지 않는다", () => {
     fs.rmSync(skill());
     const repo = openRepo(target);
-    docNew(repo, "prd", undefined, { today: "2026-10-05" });
-    const prd = fs.readFileSync(docPath(repo, "prd"), "utf8");
+    docNew(repo, "proposal", undefined, { today: "2026-10-05" });
+    const proposal = fs.readFileSync(docPath(repo, "proposal"), "utf8");
     const config = fs.readFileSync(path.join(target, ".sdd-android", "config.yaml"), "utf8");
 
     expect(run().restored).toEqual([".claude/skills/sdd-spec/SKILL.md"]);
-    expect(fs.readFileSync(docPath(repo, "prd"), "utf8")).toBe(prd);
+    expect(fs.readFileSync(docPath(repo, "proposal"), "utf8")).toBe(proposal);
     expect(fs.readFileSync(path.join(target, ".sdd-android", "config.yaml"), "utf8")).toBe(config);
   });
 

@@ -42,7 +42,7 @@ export function check(repo: Repo, nodeVersion: string = process.versions.node): 
   }
   checkInstall(repo, add);
 
-  const project = { constitution: loadDoc(repo, "constitution"), prd: loadDoc(repo, "prd") };
+  const project = { constitution: loadDoc(repo, "constitution"), proposal: loadDoc(repo, "proposal") };
   for (const doc of Object.values(project)) if (doc) checkDoc(repo, doc, add);
   if (project.constitution && !project.constitution.parsed.error) checkPrinciples(repo, project.constitution, add);
 

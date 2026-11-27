@@ -4,7 +4,7 @@ import type { Meta } from "../src/core/frontmatter.js";
 
 const doc = (meta: Meta, unrecorded = false): DocState => ({ meta, unrecorded });
 
-const PRD: Meta = {
+const PROPOSAL: Meta = {
   version: "2.0.0",
   status: "created",
   revisions: [
@@ -16,51 +16,51 @@ const PRD: Meta = {
 };
 
 const specOn = (version: string, items?: string[]): DocState =>
-  doc({ version: "1.0.0", status: "created", based_on: { prd: { version, ...(items ? { items } : {}) } } });
+  doc({ version: "1.0.0", status: "created", based_on: { proposal: { version, ...(items ? { items } : {}) } } });
 
 describe("판정 종류", () => {
   it("일치", () => {
-    expect(judgeRelation(specOn("2.0.0"), "prd", doc(PRD))).toBe("match");
+    expect(judgeRelation(specOn("2.0.0"), "proposal", doc(PROPOSAL))).toBe("match");
   });
 
   it("등급별 뒤처짐", () => {
-    expect(judgeRelation(specOn("1.0.0", ["SYS-003"]), "prd", doc(PRD))).toBe("behind-patch");
-    expect(judgeRelation(specOn("1.0.0", ["CLI-002"]), "prd", doc(PRD))).toBe("behind-minor");
-    expect(judgeRelation(specOn("1.0.0", ["CLI-001"]), "prd", doc(PRD))).toBe("behind-major");
+    expect(judgeRelation(specOn("1.0.0", ["SYS-003"]), "proposal", doc(PROPOSAL))).toBe("behind-patch");
+    expect(judgeRelation(specOn("1.0.0", ["CLI-002"]), "proposal", doc(PROPOSAL))).toBe("behind-minor");
+    expect(judgeRelation(specOn("1.0.0", ["CLI-001"]), "proposal", doc(PROPOSAL))).toBe("behind-major");
   });
 
   it("상위 미완료", () => {
-    expect(judgeRelation(specOn("1.0.0"), "prd", doc({ status: "draft" }))).toBe("upper-draft");
+    expect(judgeRelation(specOn("1.0.0"), "proposal", doc({ status: "draft" }))).toBe("upper-draft");
   });
 
   it("기준 버전이 상위보다 높음", () => {
-    expect(judgeRelation(specOn("2.1.0"), "prd", doc(PRD))).toBe("base-ahead");
+    expect(judgeRelation(specOn("2.1.0"), "proposal", doc(PROPOSAL))).toBe("base-ahead");
   });
 
   it("기준 버전 비어 있음", () => {
-    expect(judgeRelation(doc({ version: "1.0.0", status: "created" }), "prd", doc(PRD))).toBe("base-missing");
+    expect(judgeRelation(doc({ version: "1.0.0", status: "created" }), "proposal", doc(PROPOSAL))).toBe("base-missing");
   });
 
   it("미기록 변경", () => {
-    expect(judgeRelation(specOn("2.0.0"), "prd", doc(PRD, true))).toBe("unrecorded-change");
+    expect(judgeRelation(specOn("2.0.0"), "proposal", doc(PROPOSAL, true))).toBe("unrecorded-change");
   });
 
   it("상위 문서 없음", () => {
-    expect(judgeRelation(specOn("1.0.0"), "prd", undefined)).toBe("upper-missing");
+    expect(judgeRelation(specOn("1.0.0"), "proposal", undefined)).toBe("upper-missing");
   });
 });
 
 describe("항목 단위 판정", () => {
   it("의존 항목과 겹치는 개정이 없으면 일치다", () => {
-    expect(judgeRelation(specOn("1.0.0", ["CLI-004"]), "prd", doc(PRD))).toBe("match");
+    expect(judgeRelation(specOn("1.0.0", ["CLI-004"]), "proposal", doc(PROPOSAL))).toBe("match");
   });
 
   it("같은 개정에서 다른 항목이 크게 바뀌었어도 의존 항목의 등급만 본다", () => {
-    expect(lagGrade({ version: "1.1.0", items: ["SYS-003"] }, PRD)).toBe("patch");
+    expect(lagGrade({ version: "1.1.0", items: ["SYS-003"] }, PROPOSAL)).toBe("patch");
   });
 
   it("항목 밖의 변경은 모든 하위 문서에 걸린다", () => {
-    const prd: Meta = {
+    const proposal: Meta = {
       version: "1.1.0",
       status: "created",
       revisions: [
@@ -68,16 +68,16 @@ describe("항목 단위 판정", () => {
         { version: "1.1.0", date: "2026-10-02", items: { "*": "minor" } },
       ],
     };
-    expect(lagGrade({ version: "1.0.0", items: ["CLI-004"] }, prd)).toBe("minor");
+    expect(lagGrade({ version: "1.0.0", items: ["CLI-004"] }, proposal)).toBe("minor");
   });
 
   it("의존 항목을 적지 않았으면 상위 문서 전체에 의존한다", () => {
-    expect(judgeRelation(specOn("1.0.0"), "prd", doc(PRD))).toBe("behind-major");
-    expect(judgeRelation(specOn("1.1.0"), "prd", doc(PRD))).toBe("behind-major");
+    expect(judgeRelation(specOn("1.0.0"), "proposal", doc(PROPOSAL))).toBe("behind-major");
+    expect(judgeRelation(specOn("1.1.0"), "proposal", doc(PROPOSAL))).toBe("behind-major");
   });
 
   it("기준 버전 이전의 개정은 세지 않는다", () => {
-    expect(lagGrade({ version: "1.1.0", items: ["CLI-002"] }, PRD)).toBeNull();
+    expect(lagGrade({ version: "1.1.0", items: ["CLI-002"] }, PROPOSAL)).toBeNull();
   });
 
   it("개정 기록이 없는 상위는 버전 번호의 차이로 등급을 낸다", () => {
@@ -107,7 +107,7 @@ describe("판정별 처리", () => {
 
 describe("judgeChain", () => {
   const spec = (version: string): DocState =>
-    doc({ version, status: "created", based_on: { prd: { version: "2.0.0" } } });
+    doc({ version, status: "created", based_on: { proposal: { version: "2.0.0" } } });
   const blueprint = (specVersion: string): DocState =>
     doc({ version: "1.0.0", status: "created", based_on: { spec: { version: specVersion } } });
   const breakdown: DocState = doc({
@@ -120,8 +120,8 @@ describe("judgeChain", () => {
     Object.fromEntries(judgeChain(docs).map((r) => [`${r.lower}→${r.upper}`, `${r.verdict}/${r.action}`]));
 
   it("모두 최신이면 모두 통과한다", () => {
-    expect(verdicts({ prd: doc(PRD), spec: spec("1.0.0"), blueprint: blueprint("1.0.0"), breakdown })).toEqual({
-      "spec→prd": "match/pass",
+    expect(verdicts({ proposal: doc(PROPOSAL), spec: spec("1.0.0"), blueprint: blueprint("1.0.0"), breakdown })).toEqual({
+      "spec→proposal": "match/pass",
       "blueprint→spec": "match/pass",
       "breakdown→blueprint": "match/pass",
     });
@@ -141,14 +141,14 @@ describe("judgeChain", () => {
   });
 
   it("보고만 하는 관계의 뒤처짐은 전이시키지 않는다", () => {
-    const stale = doc({ version: "1.0.0", status: "created", based_on: { prd: { version: "1.0.0" } } });
-    expect(verdicts({ prd: doc(PRD), spec: stale, blueprint: blueprint("1.0.0") })).toEqual({
-      "spec→prd": "behind-major/report",
+    const stale = doc({ version: "1.0.0", status: "created", based_on: { proposal: { version: "1.0.0" } } });
+    expect(verdicts({ proposal: doc(PROPOSAL), spec: stale, blueprint: blueprint("1.0.0") })).toEqual({
+      "spec→proposal": "behind-major/report",
       "blueprint→spec": "match/pass",
     });
   });
 
-  it("prd가 없고 spec이 prd를 기준으로 삼지 않으면 그 관계를 판정하지 않는다", () => {
+  it("기획서가 없고 spec이 기획서를 기준으로 삼지 않으면 그 관계를 판정하지 않는다", () => {
     const alone = doc({ version: "1.0.0", status: "created" });
     expect(verdicts({ spec: alone })).toEqual({});
   });

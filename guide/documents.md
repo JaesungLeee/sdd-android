@@ -7,7 +7,7 @@ CLI가 읽는 문서의 형식이다. 템플릿이 이 형식으로 만들어지
 ```text
 docs/
   constitution.md
-  prd.md
+  project-proposal.md    # 기획서
   specs/
     {feature}/
       spec.md
@@ -18,15 +18,15 @@ docs/
       failures.md        # 구현 단계의 실패 기록. 구현에서 처음 실패가 남을 때 생긴다
 .sdd-android/
   hashes/                # 문서마다 본문 해시 파일. CLI만 쓴다
-    prd.md.hash
+    project-proposal.md.hash
     specs/{feature}/spec.md.hash
 ```
 
-`docs`는 `.sdd-android/config.yaml`의 `docs_dir`로 바꿀 수 있다. feature의 이름은 `specs/` 아래의 디렉터리 이름이다.
+`docs`는 `.sdd-android/config.yaml`의 `docs_dir`로 바꿀 수 있다. 파일 이름은 단계 이름을 따른다. 기획서만 위키와 같은 이름 `project-proposal.md`를 쓰고, 단계 이름은 `proposal`이다. feature의 이름은 `specs/` 아래의 디렉터리 이름이다.
 
 ## frontmatter
 
-prd와 constitution은 항목별 개정 기록을 갖는다.
+기획서와 constitution은 항목별 개정 기록을 갖는다.
 
 ```yaml
 ---
@@ -53,7 +53,7 @@ spec, blueprint, breakdown은 상위 문서의 기준 버전을 갖는다.
 version: 1.0.0
 status: created
 based_on:
-  prd: { version: 1.2.0, items: [CLI-001, SYS-003] }
+  proposal: { version: 1.2.0, items: [CLI-001, SYS-003] }
 created: 2026-10-11
 updated: 2026-10-11
 ---
@@ -63,15 +63,15 @@ updated: 2026-10-11
 |---|---|
 | `status` | `draft`(작성 중)이거나 `created`(완료). checklist는 `draft`, `pass`, `failed` |
 | `version` | 완료를 기록할 때 `1.0.0`이 된다. `draft`에는 이 키가 없다 |
-| `revisions` | prd와 constitution의 개정 기록. `items`는 항목별 등급이고 `*`는 항목 밖의 본문이다 |
-| `based_on` | 상위 문서의 이름을 키로 둔다. spec은 `prd`, blueprint는 `spec`과 `constitution`, breakdown은 `blueprint`다 |
-| `based_on.*.items` | spec이 의존하는 prd 항목. 이 항목의 개정만 spec의 뒤처짐이 된다 |
+| `revisions` | 기획서와 constitution의 개정 기록. `items`는 항목별 등급이고 `*`는 항목 밖의 본문이다 |
+| `based_on` | 상위 문서의 이름을 키로 둔다. spec은 `proposal`, blueprint는 `spec`과 `constitution`, breakdown은 `blueprint`다 |
+| `based_on.*.items` | spec이 의존하는 기획서 항목. 이 항목의 개정만 spec의 뒤처짐이 된다 |
 
 frontmatter는 CLI가 쓴다. 손으로 버전을 올리거나 `based_on`을 고치지 않는다. 본문을 손으로 고친 뒤에는 그 단계의 스킬을 다시 불러 개정을 기록한다. 그러지 않으면 `check`와 다음 단계의 게이트가 미기록 변경으로 잡는다.
 
 ## 항목 ID
 
-prd와 constitution의 본문은 항목으로 나뉘고, 항목마다 해시를 따로 둔다. 개정 등급과 spec의 의존이 항목 단위로 돌아간다.
+기획서와 constitution의 본문은 항목으로 나뉘고, 항목마다 해시를 따로 둔다. 개정 등급과 spec의 의존이 항목 단위로 돌아간다.
 
 - ID는 대문자 1~5자, 하이픈, 숫자 세 자리다. `CLI-001`, `SYS-006`, `P-001`.
 - 항목은 `### [CLI-001] 이름` 형태의 제목으로 시작한다. 제목부터 같은 수준이거나 더 높은 수준의 다음 제목 전까지가 그 항목이다. `###` 항목은 다음 `###`뿐 아니라 그 뒤의 `##`에서도 끝난다.
@@ -133,7 +133,7 @@ CLI-001 41ab…
 
 | 문서 | 줄 |
 |---|---|
-| prd, constitution | `version`, 항목 밖(`*`), 항목마다 한 줄 |
+| 기획서, constitution | `version`, 항목 밖(`*`), 항목마다 한 줄 |
 | spec, blueprint, breakdown | `version`, `body` |
 | checklist | `verified-spec`: 검증 당시의 spec 본문 해시 |
 

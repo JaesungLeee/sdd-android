@@ -12,6 +12,7 @@ import {
   docPath,
   hashPath,
   isFeatureStage,
+  isProjectKind,
   listFeatures,
   loadDoc,
   loadDocs,
@@ -67,7 +68,7 @@ function refreshBases(repo: Repo, stage: Stage, feature: string | undefined, met
   const updated: string[] = [];
   for (const relation of RELATIONS) {
     if (relation.lower !== stage) continue;
-    const upper = loadDoc(repo, relation.upper, isProjectDoc(relation.upper) ? undefined : feature);
+    const upper = loadDoc(repo, relation.upper, isProjectKind(relation.upper) ? undefined : feature);
     if (!upper?.meta.version || upper.meta.status !== "created") continue;
     const base = meta.based_on?.[relation.upper];
     if (base?.version === upper.meta.version) continue;
@@ -77,23 +78,19 @@ function refreshBases(repo: Repo, stage: Stage, feature: string | undefined, met
   return updated;
 }
 
-function isProjectDoc(kind: DocKind): boolean {
-  return kind === "constitution" || kind === "prd";
-}
-
 function applyDepends(repo: Repo, meta: Meta, depends: string[] | undefined): void {
   if (depends === undefined) return;
-  const prd = loadDoc(repo, "prd");
-  if (!prd?.meta.version) throw new Refusal("prd가 없거나 완료되지 않아 의존 항목을 적을 수 없다");
-  const known = new Set(Object.keys(prd.current).filter((name) => name !== OUTSIDE));
+  const proposal = loadDoc(repo, "proposal");
+  if (!proposal?.meta.version) throw new Refusal("기획서가 없거나 완료되지 않아 의존 항목을 적을 수 없다");
+  const known = new Set(Object.keys(proposal.current).filter((name) => name !== OUTSIDE));
   for (const id of depends) {
     if (!ITEM_ID_PATTERN.test(id)) throw new Refusal(`항목 ID 형식이 아니다: ${id}`);
-    if (!known.has(id)) throw new Refusal(`prd에 없는 항목이다: ${id}`);
+    if (!known.has(id)) throw new Refusal(`기획서에 없는 항목이다: ${id}`);
   }
-  const base = meta.based_on?.prd;
+  const base = meta.based_on?.proposal;
   meta.based_on = {
     ...meta.based_on,
-    prd: { version: base?.version ?? prd.meta.version, items: [...new Set(depends)].sort() },
+    proposal: { version: base?.version ?? proposal.meta.version, items: [...new Set(depends)].sort() },
   };
 }
 
@@ -198,7 +195,7 @@ export function docNew(repo: Repo, stage: Stage, featureArg: string | undefined,
 }
 
 export interface CompleteOptions extends WriteOptions {
-  /** spec이 의존하는 prd 항목. 사용자가 승인한 목록이다. */
+  /** spec이 의존하는 기획서 항목. 사용자가 승인한 목록이다. */
   depends?: string[];
 }
 
@@ -250,7 +247,7 @@ export function docComplete(
 function assertBasesCurrent(repo: Repo, stage: Stage, feature: string | undefined, doc: LoadedDoc): void {
   for (const relation of RELATIONS) {
     if (relation.lower !== stage || !doc.meta.based_on?.[relation.upper]) continue;
-    const upper = loadDoc(repo, relation.upper, isProjectDoc(relation.upper) ? undefined : feature);
+    const upper = loadDoc(repo, relation.upper, isProjectKind(relation.upper) ? undefined : feature);
     if (!upper) continue;
     const verdict = judgeRelation(toState(doc), relation.upper, toState(upper));
     if (verdict === "behind-minor" || verdict === "behind-major") {
@@ -261,7 +258,7 @@ function assertBasesCurrent(repo: Repo, stage: Stage, feature: string | undefine
   }
 }
 
-/** 문서를 만든 뒤에 생긴 상위 문서(예: 나중에 만든 prd)를 기준으로 더한다. 이미 있는 기준은 건드리지 않는다. */
+/** 문서를 만든 뒤에 생긴 상위 문서(예: 나중에 만든 기획서)를 기준으로 더한다. 이미 있는 기준은 건드리지 않는다. */
 function refreshMissingBases(repo: Repo, stage: Stage, feature: string | undefined, meta: Meta): void {
   const probe: Meta = {};
   refreshBases(repo, stage, feature, probe);
@@ -303,7 +300,7 @@ export function docChanges(repo: Repo, stage: Stage, featureArg: string | undefi
 }
 
 export interface ReviseOptions extends CompleteOptions {
-  /** prd와 constitution은 바뀐 항목마다의 등급. */
+  /** proposal과 constitution은 바뀐 항목마다의 등급. */
   grades?: Record<string, Grade>;
   /** 그 밖의 문서는 등급 하나. */
   grade?: Grade;
@@ -453,7 +450,7 @@ export interface StaleDoc extends RelationResult {
   feature: string;
 }
 
-/** 재실행이 필요한 하위 문서를 찾는다. prd와 constitution의 개정은 모든 feature에 걸린다. */
+/** 재실행이 필요한 하위 문서를 찾는다. proposal과 constitution의 개정은 모든 feature에 걸린다. */
 export function staleDocs(repo: Repo, stage: Stage, feature: string | undefined): StaleDoc[] {
   const features = feature ? [feature] : listFeatures(repo);
   const stale: StaleDoc[] = [];

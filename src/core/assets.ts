@@ -7,11 +7,11 @@ export type FileMap = Map<string, string>;
 /**
  * 패키지에 실린 스킬과 템플릿.
  * 번들 안에 들어 있어 npm 패키지가 파일 하나로 끝난다(PRD CLI-001).
- * 키는 `ko/skills/prd/SKILL.md`, `ko/templates/prd.md` 꼴이다.
+ * 키는 `ko/skills/proposal/SKILL.md`, `ko/templates/project-proposal.md` 꼴이다.
  */
 export interface Assets {
   languages(): string[];
-  /** 언어의 스킬과 템플릿. `skills/prd/SKILL.md`, `templates/prd.md`에서 내용으로. */
+  /** 언어의 스킬과 템플릿. `skills/proposal/SKILL.md`, `templates/project-proposal.md`에서 내용으로. */
   core(language: string): FileMap;
 }
 

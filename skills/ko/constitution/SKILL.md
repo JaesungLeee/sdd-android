@@ -138,4 +138,4 @@ hooks:
 - 개정이라면 무엇을 더하고 고치고 지웠는지와, 항목마다의 등급.
 - `doc revise`가 낸 뒤처진 blueprint의 목록을 그대로 전한다. 헌법과 blueprint의 관계는 보고만 하는 관계라 다음 단계를 막지 않는다. MAJOR나 MINOR로 뒤처진 blueprint는 `/{{skill:blueprint}}`을 다시 실행해 원칙을 다시 확인하기를 권한다.
 - 입력에 있었지만 이 단계의 범위가 아니라 하지 않은 일.
-- 다음 단계: `/{{skill:prd}}`으로 PRD를 쓰거나, feature를 정해 `/{{skill:spec}}`을 실행한다.
+- 다음 단계: `/{{skill:proposal}}`로 기획서를 쓰거나, feature를 정해 `/{{skill:spec}}`을 실행한다.

@@ -193,16 +193,23 @@ function resolveRoot(explicit: string | undefined): string {
   return found;
 }
 
+/** 0.5.0까지의 단계 이름. 별칭으로 받지 않고 새 이름을 알린다. */
+function refuseOldStage(value: string | undefined): void {
+  if (value === "prd") throw new Refusal("prd는 proposal로 바뀌었다. 단계 이름은 proposal이다");
+}
+
 function requireStage(value: string | undefined): Stage {
+  refuseOldStage(value);
   if (!value || !isStage(value)) {
-    throw new Refusal(`단계 이름이 필요하다: constitution, prd, spec, blueprint, breakdown (받은 값: ${value ?? "없음"})`);
+    throw new Refusal(`단계 이름이 필요하다: constitution, proposal, spec, blueprint, breakdown (받은 값: ${value ?? "없음"})`);
   }
   return value;
 }
 
 function requireGateStage(value: string | undefined): GateStage {
+  refuseOldStage(value);
   if (!value || !isGateStage(value)) {
-    throw new Refusal(`단계 이름이 필요하다: constitution, prd, spec, blueprint, breakdown, implement (받은 값: ${value ?? "없음"})`);
+    throw new Refusal(`단계 이름이 필요하다: constitution, proposal, spec, blueprint, breakdown, implement (받은 값: ${value ?? "없음"})`);
   }
   return value;
 }

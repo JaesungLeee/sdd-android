@@ -33,7 +33,7 @@ export interface Relation {
 
 /** 사슬의 상·하위 관계(PRD SYS-006). 위에서 아래로 판정해야 전이 판정이 맞는다. */
 export const RELATIONS: readonly Relation[] = [
-  { lower: "spec", upper: "prd", gate: false },
+  { lower: "spec", upper: "proposal", gate: false },
   { lower: "blueprint", upper: "spec", gate: true },
   { lower: "blueprint", upper: "constitution", gate: false },
   { lower: "breakdown", upper: "blueprint", gate: true },
@@ -41,7 +41,7 @@ export const RELATIONS: readonly Relation[] = [
 
 /**
  * 기준 버전 이후의 상위 개정이 하위 문서에 주는 뒤처짐 등급.
- * 개정 기록이 있는 상위(prd, constitution)는 항목별 등급으로, 없는 상위(spec, blueprint)는 버전 번호의 차이로 낸다.
+ * 개정 기록이 있는 상위(proposal, constitution)는 항목별 등급으로, 없는 상위(spec, blueprint)는 버전 번호의 차이로 낸다.
  */
 export function lagGrade(base: BasedOn, upper: Meta): Grade | null {
   if (!upper.version) return null;
@@ -109,7 +109,7 @@ export function judgeChain(docs: Partial<Record<DocKind, DocState>>): RelationRe
     const lower = docs[relation.lower];
     if (!lower) continue;
     const upper = docs[relation.upper];
-    // prd가 없으면 spec은 prd와의 관계를 갖지 않는다.
+    // 기획서가 없으면 spec은 기획서와의 관계를 갖지 않는다.
     if (!upper && !relation.gate && !lower.meta.based_on?.[relation.upper]) continue;
 
     let verdict = judgeRelation(lower, relation.upper, upper);

@@ -5,10 +5,10 @@
 ## 단계의 순서
 
 ```text
-constitution ─▶ prd ─▶ spec ─▶ (clarify) ─▶ blueprint ─▶ breakdown ─▶ (analyze) ─▶ implement
+constitution ─▶ proposal ─▶ spec ─▶ (clarify) ─▶ blueprint ─▶ breakdown ─▶ (analyze) ─▶ implement
 ```
 
-- constitution과 prd는 프로젝트에 하나씩이다. spec부터는 feature마다 하나씩이다.
+- constitution과 proposal(기획서)은 프로젝트에 하나씩이다. spec부터는 feature마다 하나씩이다.
 - clarify와 analyze는 건너뛸 수 있고 아무 파일도 고치지 않는다.
 - 각 단계는 자기 산출물만 고친다. 상위 문서의 문제를 발견하면 고치지 않고 보고한다. 상위 문서를 고치려면 그 단계를 다시 실행한다.
 - 대화에서 한 말은 힌트일 뿐이다. 단계의 근거는 앞 단계의 문서에 적힌 것만이다.
@@ -19,7 +19,7 @@ constitution ─▶ prd ─▶ spec ─▶ (clarify) ─▶ blueprint ─▶ bre
 
 ```text
 /fix 로그인 "날짜를 바꿔도 예약 화면에 예전 날짜가 나온다"
-  1. 정책 확인   spec, prd에서 관련 결정을 찾는다
+  1. 정책 확인   spec, 기획서에서 관련 결정을 찾는다
                  정책과 충돌하면 고치지 않고 묻는다. 정책을 바꾸면 /spec의 개정으로 간다
   2. spec        문서가 이미 맞는 동작을 정하면(버그) 고치지 않는다. 표현만 바뀌면 PATCH로 개정한다
   3. 수정 단위   breakdown에 「## 수정: FIX-001 …」과 작업 두 개까지를 더한다
@@ -66,7 +66,7 @@ constitution ─▶ prd ─▶ spec ─▶ (clarify) ─▶ blueprint ─▶ bre
 
 | 하위 → 상위 | 처리 |
 |---|---|
-| spec → prd | 보고만 한다 |
+| spec → proposal | 보고만 한다 |
 | blueprint → spec | 게이트 |
 | blueprint → constitution | 보고만 한다 |
 | breakdown → blueprint | 게이트 |
@@ -90,7 +90,7 @@ constitution ─▶ prd ─▶ spec ─▶ (clarify) ─▶ blueprint ─▶ bre
 | PATCH | 뜻이 바뀌지 않는다 | 영향 없음. 다음 단계가 그대로 통과한다 |
 
 - 등급은 에이전트가 근거와 함께 제안하고 사용자가 승인한다.
-- prd와 constitution은 항목마다 등급을 매긴다. 항목을 더하거나 지워 목록이 바뀐 것은 항목 밖(`*`)의 PATCH다. 한 항목에만 의존하는 spec은 그 항목의 등급만 따른다.
+- 기획서와 constitution은 항목마다 등급을 매긴다. 항목을 더하거나 지워 목록이 바뀐 것은 항목 밖(`*`)의 PATCH다. 한 항목에만 의존하는 spec은 그 항목의 등급만 따른다.
 - 바뀐 곳은 CLI가 계산한다. 에이전트가 지목하지 않은 항목도 바뀌었으면 기록된다.
 - 개정에서도 작업 ID, 체크 상태, 폐기 이력, 미정 항목의 문답은 보존된다.
 

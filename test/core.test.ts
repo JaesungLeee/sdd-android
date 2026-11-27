@@ -54,7 +54,7 @@ describe("normalizeText", () => {
   });
 });
 
-const PRD_BODY = [
+const PROPOSAL_BODY = [
   "# 제목",
   "",
   "머리말",
@@ -81,7 +81,7 @@ const PRD_BODY = [
 ].join("\n");
 
 describe("splitItems", () => {
-  const split = splitItems(PRD_BODY);
+  const split = splitItems(PROPOSAL_BODY);
 
   it("제목의 ID로 항목을 찾는다", () => {
     expect([...split.items.keys()]).toEqual(["CLI-001", "CLI-002"]);
@@ -108,15 +108,15 @@ describe("splitItems", () => {
 });
 
 describe("hashBody", () => {
-  it("prd는 항목마다, 그리고 항목 밖을 따로 해시한다", () => {
-    expect(Object.keys(hashBody("prd", PRD_BODY)).sort()).toEqual(["*", "CLI-001", "CLI-002"]);
+  it("기획서는 항목마다, 그리고 항목 밖을 따로 해시한다", () => {
+    expect(Object.keys(hashBody("proposal", PROPOSAL_BODY)).sort()).toEqual(["*", "CLI-001", "CLI-002"]);
   });
 
   it("바뀐 항목, 새 항목, 지워진 항목, 항목 밖의 변경을 가른다", () => {
-    const before = hashBody("prd", PRD_BODY);
+    const before = hashBody("proposal", PROPOSAL_BODY);
     const after = hashBody(
-      "prd",
-      PRD_BODY.replace("설치한다.", "설치하고 기록한다.")
+      "proposal",
+      PROPOSAL_BODY.replace("설치한다.", "설치하고 기록한다.")
         .replace("머리말", "새 머리말")
         .replace("### [CLI-002] 갱신", "### [CLI-003] 점검"),
     );
@@ -128,18 +128,18 @@ describe("hashBody", () => {
   });
 
   it("제목만 바뀌어도 바뀐 것으로 본다", () => {
-    const after = hashBody("prd", PRD_BODY.replace("[CLI-001] 설치", "[CLI-001] 설치하기"));
-    expect(diffHashes(hashBody("prd", PRD_BODY), after).changed).toEqual(["CLI-001"]);
+    const after = hashBody("proposal", PROPOSAL_BODY.replace("[CLI-001] 설치", "[CLI-001] 설치하기"));
+    expect(diffHashes(hashBody("proposal", PROPOSAL_BODY), after).changed).toEqual(["CLI-001"]);
   });
 
   it("항목의 순서만 바뀐 것은 바뀐 것으로 보지 않는다", () => {
     const a = "### [A-001] 하나\n\n내용 1\n\n### [A-002] 둘\n\n내용 2";
     const b = "### [A-002] 둘\n\n내용 2\n\n### [A-001] 하나\n\n내용 1";
-    expect(isUnchanged(diffHashes(hashBody("prd", a), hashBody("prd", b)))).toBe(true);
+    expect(isUnchanged(diffHashes(hashBody("proposal", a), hashBody("proposal", b)))).toBe(true);
   });
 
   it("줄바꿈 방식이 달라도 같은 해시를 낸다", () => {
-    expect(hashBody("prd", PRD_BODY.replace(/\n/g, "\r\n"))).toEqual(hashBody("prd", PRD_BODY));
+    expect(hashBody("proposal", PROPOSAL_BODY.replace(/\n/g, "\r\n"))).toEqual(hashBody("proposal", PROPOSAL_BODY));
   });
 
   it("breakdown은 체크 상태를 해시에 넣지 않는다", () => {
@@ -248,11 +248,11 @@ describe("frontmatter", () => {
     const spec: Meta = {
       version: "1.0.0",
       status: "created",
-      based_on: { prd: { version: "1.2.0", items: ["CLI-001", "SYS-003"] } },
+      based_on: { proposal: { version: "1.2.0", items: ["CLI-001", "SYS-003"] } },
       created: "2026-10-11",
       updated: "2026-10-11",
     };
-    expect(formatMeta(spec)).toContain("  prd: { version: 1.2.0, items: [CLI-001, SYS-003] }");
+    expect(formatMeta(spec)).toContain("  proposal: { version: 1.2.0, items: [CLI-001, SYS-003] }");
     expect(parseDoc(formatDoc(spec, "")).meta).toEqual(spec);
   });
 
@@ -282,8 +282,8 @@ describe("항목 끝의 구분선", () => {
   const added = "\n### [A-002] 둘\n\n내용\n";
 
   it("구분선 앞에 새 항목을 더해도 앞 항목과 항목 밖은 바뀌지 않는다", () => {
-    const before = hashBody("prd", head + tail);
-    const after = hashBody("prd", head + added + tail);
+    const before = hashBody("proposal", head + tail);
+    const after = hashBody("proposal", head + added + tail);
     const diff = diffHashes(before, after);
     expect(diff.added).toEqual(["A-002"]);
     expect(diff.changed).toEqual([]);

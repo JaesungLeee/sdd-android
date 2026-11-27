@@ -6,7 +6,7 @@ import { splitItems } from "./items.js";
 import { normalizeText } from "./normalize.js";
 import type { Repo } from "./repo.js";
 
-export type DocKind = "constitution" | "prd" | "spec" | "checklist" | "blueprint" | "breakdown";
+export type DocKind = "constitution" | "proposal" | "spec" | "checklist" | "blueprint" | "breakdown";
 
 /** 항목 밖의 부분을 가리키는 이름. */
 export const OUTSIDE = "*";
@@ -20,10 +20,10 @@ export function sha256(text: string): string {
 }
 
 export function hasItems(kind: DocKind): boolean {
-  return kind === "prd" || kind === "constitution";
+  return kind === "proposal" || kind === "constitution";
 }
 
-/** 문서 본문(frontmatter 제외)의 해시를 낸다. prd와 constitution은 항목마다 낸다. */
+/** 문서 본문(frontmatter 제외)의 해시를 낸다. proposal과 constitution은 항목마다 낸다. */
 export function hashBody(kind: DocKind, body: string): Hashes {
   if (!hasItems(kind)) {
     return { [BODY]: sha256(normalizeText(body, { uncheck: kind === "breakdown" })) };
