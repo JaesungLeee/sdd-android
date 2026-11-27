@@ -7,10 +7,10 @@ import { check } from "../src/commands/check.js";
 import { docChanges, docChecklist, docComplete, docConfirm, docNew, docRestore, docRevise } from "../src/commands/doc.js";
 import { stageGate } from "../src/commands/gate.js";
 import { status } from "../src/commands/status.js";
-import { docPath, loadDoc, openRepo, Refusal, type Repo } from "../src/core/repo.js";
+import { docFileName, docPath, loadDoc, openRepo, Refusal, type Repo } from "../src/core/repo.js";
 
-const PRD = [
-  "# PRD",
+const PROPOSAL = [
+  "# 기획서",
   "",
   "머리말",
   "",
@@ -35,7 +35,7 @@ const PRD = [
 ].join("\n");
 
 const TEMPLATES: Record<string, string> = {
-  prd: PRD,
+  proposal: PROPOSAL,
   spec: "# 스펙\n\n요구사항\n",
   checklist: "# 체크리스트\n\n- [ ] 하나\n",
 };
@@ -62,7 +62,7 @@ function commit(message: string): void {
 }
 
 function edit(change: (text: string) => string): void {
-  const file = docPath(repo, "prd");
+  const file = docPath(repo, "proposal");
   fs.writeFileSync(file, change(fs.readFileSync(file, "utf8")));
 }
 
@@ -70,12 +70,12 @@ function edit(change: (text: string) => string): void {
 function diverge(): void {
   git("checkout", "-b", "a");
   edit((text) => text.replace("설치한다.", "한 줄로 설치한다."));
-  docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-001": "minor" } });
+  docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-001": "minor" } });
   commit("a");
 
   git("checkout", "-b", "b", "base");
   edit((text) => text.replace("갱신한다.", "새 버전으로 갱신한다."));
-  docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-002": "patch" } });
+  docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-002": "patch" } });
   commit("b");
 }
 
@@ -84,12 +84,12 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, ".sdd-android", "templates"), { recursive: true });
   fs.writeFileSync(path.join(root, ".sdd-android", "config.yaml"), "language: ko\ndocs_dir: docs\n");
   for (const [name, body] of Object.entries(TEMPLATES)) {
-    fs.writeFileSync(path.join(root, ".sdd-android", "templates", `${name}.md`), body);
+    fs.writeFileSync(path.join(root, ".sdd-android", "templates", docFileName(name)), body);
   }
   repo = openRepo(root);
   git("init", "-b", "base");
-  docNew(repo, "prd", undefined, today);
-  docComplete(repo, "prd", undefined, today);
+  docNew(repo, "proposal", undefined, today);
+  docComplete(repo, "proposal", undefined, today);
   commit("base");
 });
 
@@ -99,8 +99,8 @@ describe("병합 뒤 정리", () => {
     git("checkout", "a");
     expect(git("merge", "b")).toBe(false);
 
-    expect(loadDoc(repo, "prd")?.conflict).toBe(true);
-    expect(stageGate(repo, "prd").mode).toBe("conflict");
+    expect(loadDoc(repo, "proposal")?.conflict).toBe(true);
+    expect(stageGate(repo, "proposal").mode).toBe("conflict");
     expect(() => status(repo)).not.toThrow();
     expect(check(repo).ok).toBe(false);
   });
@@ -110,18 +110,18 @@ describe("병합 뒤 정리", () => {
     git("checkout", "a");
     git("merge", "b");
 
-    const restored = docRestore(repo, "prd", undefined);
+    const restored = docRestore(repo, "proposal", undefined);
     expect(restored.version).toBe("1.1.0");
-    expect(restored.restored).toEqual(["docs/prd.md", ".sdd-android/hashes/prd.md.hash"]);
+    expect(restored.restored).toEqual(["docs/project-proposal.md", ".sdd-android/hashes/project-proposal.md.hash"]);
 
-    const doc = loadDoc(repo, "prd");
+    const doc = loadDoc(repo, "proposal");
     expect(doc?.conflict).toBe(false);
     expect(doc?.meta.revisions?.at(-1)?.items).toEqual({ "CLI-001": "minor" });
     expect(doc?.body).toContain("한 줄로 설치한다.");
     expect(doc?.body).toContain("새 버전으로 갱신한다.");
 
-    expect(docChanges(repo, "prd", undefined)).toMatchObject({ changed: ["CLI-002"], added: [], removed: [] });
-    expect(docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-002": "patch" } }).version).toBe("1.1.1");
+    expect(docChanges(repo, "proposal", undefined)).toMatchObject({ changed: ["CLI-002"], added: [], removed: [] });
+    expect(docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-002": "patch" } }).version).toBe("1.1.1");
     // 이 저장소에는 설치 기록이 없으므로 문서에 대한 오류만 본다.
     expect(check(repo).problems.filter((problem) => problem.level === "error" && problem.where.startsWith("docs/"))).toEqual([]);
   });
@@ -130,37 +130,37 @@ describe("병합 뒤 정리", () => {
     diverge();
     expect(git("rebase", "a")).toBe(false);
 
-    expect(docRestore(repo, "prd", undefined).version).toBe("1.1.0");
-    expect(loadDoc(repo, "prd")?.meta.revisions?.at(-1)?.items).toEqual({ "CLI-001": "minor" });
-    expect(docChanges(repo, "prd", undefined).changed).toEqual(["CLI-002"]);
+    expect(docRestore(repo, "proposal", undefined).version).toBe("1.1.0");
+    expect(loadDoc(repo, "proposal")?.meta.revisions?.at(-1)?.items).toEqual({ "CLI-001": "minor" });
+    expect(docChanges(repo, "proposal", undefined).changed).toEqual(["CLI-002"]);
   });
 
   it("본문에 충돌 표시가 남아 있으면 되돌리지 않는다", () => {
     git("checkout", "-b", "a");
     edit((text) => text.replace("설치한다.", "가 방식으로 설치한다."));
-    docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-001": "minor" } });
+    docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-001": "minor" } });
     commit("a");
     git("checkout", "-b", "b", "base");
     edit((text) => text.replace("설치한다.", "나 방식으로 설치한다."));
-    docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-001": "minor" } });
+    docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-001": "minor" } });
     commit("b");
     git("checkout", "a");
     git("merge", "b");
 
-    expect(() => docRestore(repo, "prd", undefined)).toThrow(/본문에 충돌 표시/);
+    expect(() => docRestore(repo, "proposal", undefined)).toThrow(/본문에 충돌 표시/);
     edit((text) => text.replace(/<<<<<<< .*\n(가 방식[^\n]*)\n=======\n[^\n]*\n>>>>>>> .*\n/, "$1 나 방식도 된다.\n"));
-    expect(docRestore(repo, "prd", undefined).version).toBe("1.1.0");
-    expect(docChanges(repo, "prd", undefined).changed).toEqual(["CLI-001"]);
+    expect(docRestore(repo, "proposal", undefined).version).toBe("1.1.0");
+    expect(docChanges(repo, "proposal", undefined).changed).toEqual(["CLI-001"]);
   });
 
   it("HEAD에 없는 문서와 깨진 기준은 거부한다", () => {
-    expect(() => docRestore(repo, "prd", undefined, { from: "no-such-commit" })).toThrow(Refusal);
+    expect(() => docRestore(repo, "proposal", undefined, { from: "no-such-commit" })).toThrow(Refusal);
     diverge();
     git("checkout", "a");
     git("merge", "b");
     commit("충돌 표시를 그대로 커밋");
-    expect(() => docRestore(repo, "prd", undefined)).toThrow(/--from/);
-    expect(docRestore(repo, "prd", undefined, { from: "HEAD~1" }).version).toBe("1.1.0");
+    expect(() => docRestore(repo, "proposal", undefined)).toThrow(/--from/);
+    expect(docRestore(repo, "proposal", undefined, { from: "HEAD~1" }).version).toBe("1.1.0");
   });
 
   it("번호가 겹친 항목은 어느 쪽이 들어온 것인지와 의존하는 문서를 알려 준다", () => {
@@ -168,7 +168,7 @@ describe("병합 뒤 정리", () => {
 
     git("checkout", "-b", "a");
     edit(add("점검"));
-    docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-003": "minor" } });
+    docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-003": "minor" } });
     docNew(repo, "spec", "login", today);
     fs.writeFileSync(docPath(repo, "checklist", "login"), fs.readFileSync(docPath(repo, "checklist", "login"), "utf8").replace("- [ ]", "- [x]"));
     docChecklist(repo, "login");
@@ -177,26 +177,26 @@ describe("병합 뒤 정리", () => {
 
     git("checkout", "-b", "b", "base");
     edit(add("제거"));
-    docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-003": "minor" } });
+    docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-003": "minor" } });
     commit("b");
 
     git("checkout", "a");
     git("merge", "b");
     // 본문의 충돌은 사람이 푼다. 두 항목을 모두 남긴다.
     edit((text) => text.replace(/<<<<<<< .*\n/, "").replace(/=======\n/, "").replace(/>>>>>>> .*\n/, ""));
-    docRestore(repo, "prd", undefined);
+    docRestore(repo, "proposal", undefined);
 
-    const [duplicate] = docChanges(repo, "prd", undefined).duplicates;
+    const [duplicate] = docChanges(repo, "proposal", undefined).duplicates;
     expect(duplicate).toMatchObject({ id: "CLI-003", original: 1, dependents: ["docs/specs/login/spec.md"] });
     expect(duplicate?.headings).toEqual(["### [CLI-003] 점검", "### [CLI-003] 제거"]);
     expect(check(repo).problems.map((problem) => problem.message).join("\n")).toContain("docs/specs/login/spec.md");
-    expect(() => docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-003": "minor" } })).toThrow(/중복/);
+    expect(() => docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-003": "minor" } })).toThrow(/중복/);
 
     edit((text) => text.replace("### [CLI-003] 제거", "### [CLI-004] 제거"));
-    const changes = docChanges(repo, "prd", undefined);
+    const changes = docChanges(repo, "proposal", undefined);
     expect(changes).toMatchObject({ added: ["CLI-004"], changed: [], duplicates: [] });
-    expect(docRevise(repo, "prd", undefined, { ...today, grades: { "CLI-004": "minor" } }).version).toBe("1.2.0");
+    expect(docRevise(repo, "proposal", undefined, { ...today, grades: { "CLI-004": "minor" } }).version).toBe("1.2.0");
     // spec은 원래 있던 CLI-003을 뜻했으므로 그대로다.
-    expect(docConfirm(repo, "spec", "login", {}).updated).toEqual(["prd"]);
+    expect(docConfirm(repo, "spec", "login", {}).updated).toEqual(["proposal"]);
   });
 });

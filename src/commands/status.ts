@@ -45,7 +45,7 @@ function summarize(doc: LoadedDoc): DocSummary {
 export function status(repo: Repo, only?: string): StatusResult {
   const project: StatusResult["project"] = {};
   let principles: PrincipleCount | undefined;
-  for (const kind of ["constitution", "prd"] as const) {
+  for (const kind of ["constitution", "proposal"] as const) {
     const doc = loadDoc(repo, kind);
     if (doc) project[kind] = summarize(doc);
     if (doc && kind === "constitution" && !doc.parsed.error) principles = countPrinciples(parsePrinciples(doc.body));
@@ -88,7 +88,7 @@ export function formatStatus(result: StatusResult): string {
     const { total, tool, audit, unspecified } = result.principles;
     lines.push(`  원칙 ${total}: 도구 검사 ${tool}, 감사 ${audit}${unspecified > 0 ? `, 검사 미지정 ${unspecified}` : ""}`);
   }
-  lines.push(describeDoc("prd", result.project.prd));
+  lines.push(describeDoc("proposal", result.project.proposal));
   for (const feature of result.features) {
     lines.push("", `[${feature.name}]`);
     for (const kind of ["spec", "blueprint", "breakdown"] as const) {

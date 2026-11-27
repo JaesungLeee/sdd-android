@@ -45,8 +45,8 @@
 |---|---|
 | `--json` | 기계가 읽는 출력. `init`에 주면 묻지 않는다 |
 | `--acknowledged` | 확인 필요 판정을 사용자가 계속하기로 했다는 표시. 중단 판정에서는 이 옵션이 있어도 거부한다 |
-| `--grade <등급>`, `--grade <항목=등급>` | 개정 등급. prd와 constitution은 항목마다(`--grade CLI-001=minor --grade '*'=patch`), 그 밖은 하나(`--grade minor`) |
-| `--depends <ID,ID>` | spec이 의존하는 prd 항목 |
+| `--grade <등급>`, `--grade <항목=등급>` | 개정 등급. 기획서와 constitution은 항목마다(`--grade CLI-001=minor --grade '*'=patch`), 그 밖은 하나(`--grade minor`) |
+| `--depends <ID,ID>` | spec이 의존하는 기획서 항목 |
 | `--root <경로>` | 저장소 루트를 지정한다. 없으면 환경 변수 `SDD_ANDROID_ROOT`를 보고, 그것도 없으면 저장소의 번들은 자기 위치에서, `npx`로 부른 CLI는 작업 디렉터리에서 위로 `.sdd-android/config.yaml`을 찾는다 |
 | `--version`, `--help`(`-h`) | 버전, 명령 목록 |
 
@@ -59,8 +59,8 @@
 | `config.yaml` | 한다 | `docs_dir`는 된다. `language`와 `prefix`는 설치 뒤 바꿀 수 없다 |
 | `config.local.yaml` | 안 한다 | `figma setup`이 쓴다. 손으로 고쳐도 된다 |
 | `manifest.json` | 한다 | 아니다. 설치한 파일의 해시와 버전. `upgrade`와 `check`의 근거 |
-| `templates/*.md` | 한다 | 된다. 고친 파일은 `upgrade`가 보존한다 |
-| `hashes/` | 한다 | 아니다. 문서의 본문 해시 |
+| `templates/*.md` | 한다 | 된다. 고친 파일은 `upgrade`가 보존한다. 기획서의 템플릿은 `templates/project-proposal.md`다 |
+| `hashes/` | 한다 | 아니다. 문서의 본문 해시. 기획서는 `hashes/project-proposal.md.hash`다 |
 | `impl/{feature}/` | 안 한다 | 아니다. 구현 단계의 체크포인트, 기계 검사의 로그, 디자인 분석, 캡처 |
 | `backup/{날짜}/` | 한다 | `init`에서 백업을 고른 경우에만 생긴다 |
 | `.gitignore`, `.gitattributes` | 한다 | 아니다. `config.local.yaml`을 무시하고 실행 스크립트를 LF로 고정한다 |

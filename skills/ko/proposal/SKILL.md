@@ -1,7 +1,7 @@
 ---
-name: {{skill:prd}}
-description: "SDD의 prd 단계. 프로젝트 전체 범위의 제품 요구사항 문서(docs/prd.md)를 만들거나 개정한다"
-argument-hint: "PRD에 담거나 고칠 내용. 초안이 있으면 경로나 링크"
+name: {{skill:proposal}}
+description: "SDD의 proposal 단계. 프로젝트 전체 범위의 기획서(docs/project-proposal.md)를 만들거나 개정한다"
+argument-hint: "기획서에 담거나 고칠 내용. 초안이 있으면 경로나 링크"
 allowed-tools: Bash(sh *)
 hooks:
   PreToolUse:
@@ -11,9 +11,9 @@ hooks:
           command: "sh \"$(git rev-parse --show-toplevel)/.sdd-android/bin/sdd-android\" hook write"
 ---
 
-# prd 단계
+# proposal 단계
 
-프로젝트의 PRD를 만들거나 개정한다. PRD는 프로젝트에 하나이고, feature마다 쓰는 spec이 이 문서의 항목을 근거로 삼는다.
+프로젝트의 기획서를 만들거나 개정한다. 기획서는 프로젝트에 하나이고, feature마다 쓰는 spec이 이 문서의 항목을 근거로 삼는다.
 
 {{> input}}
 
@@ -23,22 +23,22 @@ hooks:
 
 ## 위치
 
-- **산출물**: `docs/prd.md`. 산출물 디렉터리는 `.sdd-android/config.yaml`의 `docs_dir`을 따른다.
-- **템플릿**: `.sdd-android/templates/prd.md`. 직접 복사하지 않고 `sdd-android doc new prd`로 만든다.
-- **하위 문서**: `docs/specs/{feature}/spec.md`. spec은 이 PRD의 항목 ID를 의존 항목으로 적는다.
+- **산출물**: `docs/project-proposal.md`. 산출물 디렉터리는 `.sdd-android/config.yaml`의 `docs_dir`을 따른다.
+- **템플릿**: `.sdd-android/templates/project-proposal.md`. 직접 복사하지 않고 `sdd-android doc new proposal`로 만든다.
+- **하위 문서**: `docs/specs/{feature}/spec.md`. spec은 이 기획서의 항목 ID를 의존 항목으로 적는다.
 
 ## 현재 상태
 
-!`sh "$(git rev-parse --show-toplevel)/.sdd-android/bin/sdd-android" gate prd`
+!`sh "$(git rev-parse --show-toplevel)/.sdd-android/bin/sdd-android" gate proposal`
 
-위에 판정 대신 명령이 글자 그대로 보이면 `sdd-android gate prd`를 직접 불러 확인한다.
+위에 판정 대신 명령이 글자 그대로 보이면 `sdd-android gate proposal`을 직접 불러 확인한다.
 
 괄호 안의 값이 이번 실행의 흐름을 정한다.
 
-- **신규**: PRD가 없다. 「새로 쓰기」를 따른다.
-- **작성 중**: PRD가 `draft`로 남아 있다. 이전 실행이 완료를 기록하지 못한 것이다. 「새로 쓰기」의 2번부터 이어서 한다.
-- **개정**: 완료된 PRD가 있다. 「개정」을 따른다.
-- **병합 충돌**: 병합으로 PRD의 메타데이터나 해시 기록이 충돌했다. 「병합 뒤 정리」를 따른다.
+- **신규**: 기획서가 없다. 「새로 쓰기」를 따른다.
+- **작성 중**: 기획서가 `draft`로 남아 있다. 이전 실행이 완료를 기록하지 못한 것이다. 「새로 쓰기」의 2번부터 이어서 한다.
+- **개정**: 완료된 기획서가 있다. 「개정」을 따른다.
+- **병합 충돌**: 병합으로 기획서의 메타데이터나 해시 기록이 충돌했다. 「병합 뒤 정리」를 따른다.
 
 {{> merge-cleanup}}
 
@@ -59,7 +59,7 @@ hooks:
 
 ## 새로 쓰기
 
-1. `sdd-android doc new prd`를 부른다. 템플릿이 `docs/prd.md`로 복사된다.
+1. `sdd-android doc new proposal`을 부른다. 템플릿이 `docs/project-proposal.md`로 복사된다.
 2. 입력에서 내용을 뽑아 자리표시자를 채운다. 장의 순서와 제목은 바꾸지 않는다.
     - **1장 개요**: 배경, 해결하려는 문제, 한 줄 정의, 핵심 원칙, 용어. 용어는 한 항목에 한 용어를 두고 한 줄 정의와 제약을 적는다. 특정 항목에서만 성립하는 동작은 3장으로 보낸다.
     - **2장 목표 / 비목표**: 만드는 것과 만들지 않는 것의 경계를 확정하고 목표마다 ID를 준다. 비목표는 "안 함"으로 끝내지 않고 대체 수단을 밝힌다.
@@ -68,31 +68,31 @@ hooks:
     - **조건부 섹션**: 「UI 용어」는 UI가 있는 제품에서만 쓴다. 「항목을 가로지르는 규칙」은 쓸 내용이 있을 때만 쓴다. 쓰지 않는 섹션은 제목까지 지운다.
     - 다 채운 뒤 템플릿의 주석(`<!-- … -->`)과 남은 예시 블록을 지운다.
 3. 「미정 항목」의 절차를 따른다.
-4. 「끝내기 전 확인」을 통과하면 `sdd-android doc complete prd`를 부른다. 이 명령이 문서를 완료로 기록하고 버전 `1.0.0`을 준다. 이 명령을 부르기 전의 문서는 완료되지 않은 것이며, spec 단계의 근거가 되지 못한다.
+4. 「끝내기 전 확인」을 통과하면 `sdd-android doc complete proposal`을 부른다. 이 명령이 문서를 완료로 기록하고 버전 `1.0.0`을 준다. 이 명령을 부르기 전의 문서는 완료되지 않은 것이며, spec 단계의 근거가 되지 못한다.
 5. 「보고」를 따른다.
 
 ## 개정
 
-1. `docs/prd.md`를 읽는다.
+1. `docs/project-proposal.md`를 읽는다.
 2. 입력이 지목한 부분만 고친다. 지목하지 않은 항목의 문장을 다듬거나 순서를 바꾸지 않는다. 고치지 않은 항목이 바뀐 것으로 계산되면 그 항목에 의존하는 spec이 뒤처진 것으로 나온다.
     - 새 항목에는 그 접두사에서 지금까지 쓴 가장 큰 번호의 다음 번호를 준다. 2장과 3장에 함께 더한다.
     - 범위에서 빼는 항목은 3장에서 지우고 2장에서 비목표로 옮긴다.
 3. 고치면서 `TBD:`가 생겼거나 사용자가 남은 미정 항목을 확정하려 하면 「미정 항목」의 절차를 따른다.
-4. `sdd-android doc changes prd`를 부른다. 바뀐 항목, 새 항목, 지워진 항목이 나온다. 항목 밖(1장, 2장, 4장, 미정 항목)이 바뀌었으면 `*`로 나온다.
+4. `sdd-android doc changes proposal`을 부른다. 바뀐 항목, 새 항목, 지워진 항목이 나온다. 항목 밖(1장, 2장, 4장, 미정 항목)이 바뀌었으면 `*`로 나온다.
     - 바뀐 곳이 없다고 나오면 기록할 개정이 없다. 그 사실을 보고하고 끝낸다.
     - 고치려 하지 않은 항목이 나오면 그 항목을 원래대로 되돌릴지 사용자에게 묻는다.
 5. 나온 항목마다 개정 등급을 근거와 함께 제안하고 사용자의 승인을 받는다.
 6. 「끝내기 전 확인」을 통과하면 승인된 등급으로 개정을 기록한다. 등급은 `doc changes`가 낸 항목마다 하나씩, 빠짐없이 준다.
 
     ```bash
-    sdd-android doc revise prd --grade SYS-001=minor --grade SCR-004=major --grade '*=patch'
+    sdd-android doc revise proposal --grade SYS-001=minor --grade SCR-004=major --grade '*=patch'
     ```
 
 7. 「보고」를 따른다.
 
 {{> revision-grade}}
 
-PRD에서의 기준은 다음과 같다.
+기획서에서의 기준은 다음과 같다.
 
 - **MAJOR**: 항목을 지우거나 비목표로 옮긴다. 항목의 플로우를 다시 정의한다. 용어의 정의를 바꾼다.
 - **MINOR**: 새 항목을 더한다. 기존 항목에 플로우나 분기를 더한다. 용어나 비목표를 더한다. `TBD:`로 남겨 둔 정책을 확정한다.
@@ -113,7 +113,7 @@ PRD에서의 기준은 다음과 같다.
 
 ## 보고
 
-- PRD의 경로와 버전.
+- 기획서의 경로와 버전.
 - 신규라면 항목의 수와 남은 `TBD:`의 수.
 - 개정이라면 무엇을 더하고 고치고 지웠는지와, 항목마다의 등급.
 - `doc revise`가 낸 뒤처진 spec의 목록을 그대로 전한다. MAJOR나 MINOR로 뒤처진 spec은 `/{{skill:spec}}`을 다시 실행해야 한다고 알린다. spec을 고치는 것은 이 스킬의 범위가 아니다. 뒤처진 spec이 없으면 없다고 적는다.

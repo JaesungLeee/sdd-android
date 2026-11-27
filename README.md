@@ -4,7 +4,7 @@
 
 ## 무엇을 하나
 
-- 기능을 바로 만들지 않고 constitution → prd → spec → blueprint → breakdown 순서로 문서를 확정한 뒤, 그 문서를 따라 구현한다. 앞 단계의 산출물이 다음 단계의 유일한 입력이다.
+- 기능을 바로 만들지 않고 constitution → proposal → spec → blueprint → breakdown 순서로 문서를 확정한 뒤, 그 문서를 따라 구현한다. 앞 단계의 산출물이 다음 단계의 유일한 입력이다.
 - 문서마다 frontmatter에 상위 문서의 기준 버전을 적는다(버전 체인). 상위 문서가 개정되면 하위 문서는 뒤처진 것으로 판정되고, 뒤처진 문서로는 다음 단계를 시작할 수 없다(착수 게이트).
 - 같은 단계를 다시 실행하면 기존 문서 위에서 개정한다. 개정 등급(MAJOR, MINOR, PATCH)은 사용자가 승인한다.
 - 템플릿 복사, 버전 대조, 변경 감지, 체크 집계처럼 계산으로 끝나는 일은 CLI가 한다. LLM은 읽고 쓰고 판단하는 일만 한다.
@@ -37,7 +37,7 @@ npx sdd-android@latest upgrade    # 새 버전으로 올린다
 | 순서 | 슬래시 커맨드 | 산출물 | 하는 일 |
 |---|---|---|---|
 | 1 | `/constitution` | `docs/constitution.md` | 프로젝트의 타협 불가한 원칙 |
-| 2 | `/prd` | `docs/prd.md` | 제품의 목표, 범위, 항목별 요구 |
+| 2 | `/proposal` | `docs/project-proposal.md` | 기획서. 제품의 목표, 범위, 항목별 요구 |
 | 3 | `/spec` | `docs/specs/{feature}/spec.md`, `checklist.md` | 기능 하나의 요구사항과 검증 체크리스트 |
 | 4 | `/clarify` (선택) | 없음 | spec의 모호성과 상위 문서와의 정합성을 보고 |
 | 5 | `/blueprint` | `docs/specs/{feature}/blueprint.md`, `research.md` | 설계와 리서치 기록 |

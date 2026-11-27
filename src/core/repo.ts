@@ -15,9 +15,9 @@ import {
 } from "./hash.js";
 
 /** 문서를 만드는 단계. checklist는 spec 단계의 산출물이다. */
-export type Stage = "constitution" | "prd" | "spec" | "blueprint" | "breakdown";
+export type Stage = "constitution" | "proposal" | "spec" | "blueprint" | "breakdown";
 
-export const STAGES: readonly Stage[] = ["constitution", "prd", "spec", "blueprint", "breakdown"];
+export const STAGES: readonly Stage[] = ["constitution", "proposal", "spec", "blueprint", "breakdown"];
 
 export function isStage(value: string): value is Stage {
   return (STAGES as readonly string[]).includes(value);
@@ -77,11 +77,23 @@ export function assertFeatureName(feature: string): void {
   }
 }
 
-/** 산출물 디렉터리 안에서의 문서 경로. 파일 이름은 언어와 무관하게 고정이다. */
+/** 종류 이름과 다른 파일 이름. 기획서는 위키와 같은 이름을 쓴다. 나머지는 `{종류}.md`다. */
+const FILE_NAMES: Readonly<Record<string, string>> = { proposal: "project-proposal.md" };
+
+/** 문서와 템플릿의 파일 이름. 언어와 무관하게 고정이다. */
+export function docFileName(kind: string): string {
+  return Object.hasOwn(FILE_NAMES, kind) ? (FILE_NAMES[kind] as string) : `${kind}.md`;
+}
+
+export function isProjectKind(kind: DocKind): boolean {
+  return kind === "constitution" || kind === "proposal";
+}
+
+/** 산출물 디렉터리 안에서의 문서 경로. */
 export function docRelPath(kind: DocKind, feature?: string): string {
-  if (kind === "constitution" || kind === "prd") return `${kind}.md`;
+  if (isProjectKind(kind)) return docFileName(kind);
   if (!feature) throw new Refusal(`${kind}에는 feature 이름이 필요하다`);
-  return path.join("specs", feature, `${kind}.md`);
+  return path.join("specs", feature, docFileName(kind));
 }
 
 export function docsDir(repo: Repo): string {
@@ -97,7 +109,7 @@ export function hashPath(repo: Repo, kind: DocKind, feature?: string): string {
 }
 
 export function readTemplate(repo: Repo, name: string): string | undefined {
-  const file = path.join(repo.root, STATE_DIR, "templates", `${name}.md`);
+  const file = path.join(repo.root, STATE_DIR, "templates", docFileName(name));
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
 }
 
@@ -150,13 +162,13 @@ export function toState(doc: LoadedDoc): DocState {
   return { meta: doc.meta, unrecorded: doc.unrecorded };
 }
 
-const CHAIN_KINDS: readonly DocKind[] = ["constitution", "prd", "spec", "blueprint", "breakdown"];
+const CHAIN_KINDS: readonly DocKind[] = ["constitution", "proposal", "spec", "blueprint", "breakdown"];
 
 /** 사슬 판정에 넣을 문서들. feature가 없으면 프로젝트 문서만 읽는다. */
 export function loadDocs(repo: Repo, feature?: string): Partial<Record<DocKind, LoadedDoc>> {
   const docs: Partial<Record<DocKind, LoadedDoc>> = {};
   for (const kind of CHAIN_KINDS) {
-    const projectDoc = kind === "constitution" || kind === "prd";
+    const projectDoc = isProjectKind(kind);
     if (!projectDoc && !feature) continue;
     const doc = loadDoc(repo, kind, projectDoc ? undefined : feature);
     if (doc) docs[kind] = doc;
@@ -198,8 +210,9 @@ export function classifyPath(repo: Repo, file: string): PathTarget | undefined {
   const parts = rel.split(path.sep);
 
   if (parts.length === 1) {
-    if (parts[0] === "constitution.md") return { stage: "constitution" };
-    if (parts[0] === "prd.md") return { stage: "prd" };
+    for (const stage of ["constitution", "proposal"] as const) {
+      if (parts[0] === docFileName(stage)) return { stage };
+    }
     return undefined;
   }
   if (parts[0] !== "specs" || parts.length < 3) return undefined;

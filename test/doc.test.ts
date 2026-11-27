@@ -6,11 +6,11 @@ import { docChanges, docChecklist, docComplete, docConfirm, docNew, docRevise } 
 import { stageGate } from "../src/commands/gate.js";
 import { hookWrite } from "../src/commands/hook.js";
 import { status } from "../src/commands/status.js";
-import { docPath, hashPath, loadDoc, openRepo, Refusal, type Repo } from "../src/core/repo.js";
+import { docFileName, docPath, hashPath, loadDoc, openRepo, Refusal, type Repo } from "../src/core/repo.js";
 
 const TEMPLATES: Record<string, string> = {
   constitution: "# 헌법\n\n### [P-001] 원칙 하나\n\n내용\n",
-  prd: "# PRD\n\n머리말\n\n### [CLI-001] 설치\n\n설치한다.\n\n### [CLI-002] 갱신\n\n갱신한다.\n",
+  proposal: "# 기획서\n\n머리말\n\n### [CLI-001] 설치\n\n설치한다.\n\n### [CLI-002] 갱신\n\n갱신한다.\n",
   spec: "# 스펙\n\n요구사항\n",
   checklist: "# 체크리스트\n\n- [ ] 요구사항이 검증 가능하다\n- [ ] 미정 항목이 없다\n",
   blueprint: "# 설계\n\n설계 내용\n",
@@ -43,7 +43,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(root, ".sdd-android", "templates"), { recursive: true });
   fs.writeFileSync(path.join(root, ".sdd-android", "config.yaml"), "language: ko\ndocs_dir: docs\n");
   for (const [name, body] of Object.entries(TEMPLATES)) {
-    fs.writeFileSync(path.join(root, ".sdd-android", "templates", `${name}.md`), body);
+    fs.writeFileSync(path.join(root, ".sdd-android", "templates", docFileName(name)), body);
   }
   repo = openRepo(root);
   day = 1;
@@ -51,31 +51,31 @@ beforeEach(() => {
 
 describe("신규 문서(Flow A)", () => {
   it("템플릿을 복사하면 draft이고 버전이 없다", () => {
-    docNew(repo, "prd", undefined, next());
-    const doc = loadDoc(repo, "prd");
+    docNew(repo, "proposal", undefined, next());
+    const doc = loadDoc(repo, "proposal");
     expect(doc?.meta).toEqual({ status: "draft", created: "2026-10-01" });
-    expect(doc?.body).toBe(TEMPLATES.prd);
+    expect(doc?.body).toBe(TEMPLATES.proposal);
   });
 
   it("완료를 기록하면 created, 1.0.0이 되고 해시가 남는다", () => {
-    docNew(repo, "prd", undefined, next());
-    expect(docComplete(repo, "prd", undefined, next()).version).toBe("1.0.0");
+    docNew(repo, "proposal", undefined, next());
+    expect(docComplete(repo, "proposal", undefined, next()).version).toBe("1.0.0");
 
-    expect(loadDoc(repo, "prd")?.meta).toEqual({
+    expect(loadDoc(repo, "proposal")?.meta).toEqual({
       version: "1.0.0",
       status: "created",
       created: "2026-10-01",
       updated: "2026-10-02",
       revisions: [{ version: "1.0.0", date: "2026-10-02" }],
     });
-    const hashes = fs.readFileSync(hashPath(repo, "prd"), "utf8").split("\n");
+    const hashes = fs.readFileSync(hashPath(repo, "proposal"), "utf8").split("\n");
     expect(hashes[0]).toBe("version 1.0.0");
     expect(hashes.slice(1, 4).map((line) => line.split(" ")[0])).toEqual(["*", "CLI-001", "CLI-002"]);
   });
 
   it("이미 있는 문서는 다시 만들지 않는다", () => {
-    docNew(repo, "prd", undefined, next());
-    expect(() => docNew(repo, "prd", undefined, next())).toThrow(Refusal);
+    docNew(repo, "proposal", undefined, next());
+    expect(() => docNew(repo, "proposal", undefined, next())).toThrow(Refusal);
   });
 
   it("feature 단계는 feature 이름을 요구한다", () => {
@@ -86,72 +86,72 @@ describe("신규 문서(Flow A)", () => {
 
 describe("개정(Flow B)", () => {
   beforeEach(() => {
-    docNew(repo, "prd", undefined, next());
-    docComplete(repo, "prd", undefined, next());
+    docNew(repo, "proposal", undefined, next());
+    docComplete(repo, "proposal", undefined, next());
   });
 
   it("에이전트가 지목하지 않아도 바뀐 항목을 모두 낸다", () => {
-    edit("prd", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다.").replace("갱신한다.", "갱신하고 알린다."));
-    expect(docChanges(repo, "prd", undefined)).toMatchObject({ dirty: true, changed: ["CLI-001", "CLI-002"] });
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다.").replace("갱신한다.", "갱신하고 알린다."));
+    expect(docChanges(repo, "proposal", undefined)).toMatchObject({ dirty: true, changed: ["CLI-001", "CLI-002"] });
   });
 
   it("등급이 빠진 항목이 있으면 거부한다", () => {
-    edit("prd", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다.").replace("갱신한다.", "갱신하고 알린다."));
-    expect(() => docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-001": "minor" } })).toThrow(/CLI-002/);
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다.").replace("갱신한다.", "갱신하고 알린다."));
+    expect(() => docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-001": "minor" } })).toThrow(/CLI-002/);
   });
 
   it("바뀌지 않은 항목에 등급을 매기면 거부한다", () => {
-    edit("prd", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다."));
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다."));
     const grades = { "CLI-001": "minor", "CLI-002": "patch" } as const;
-    expect(() => docRevise(repo, "prd", undefined, { ...next(), grades })).toThrow(/바뀌지 않은/);
+    expect(() => docRevise(repo, "proposal", undefined, { ...next(), grades })).toThrow(/바뀌지 않은/);
   });
 
   it("항목마다 등급을 기록하고 가장 큰 등급으로 버전을 올린다", () => {
-    edit("prd", undefined, (text) =>
+    edit("proposal", undefined, (text) =>
       text.replace("설치한다.", "설치하고 기록한다.").replace("갱신한다.", "갱신 한다.").replace("머리말", "새 머리말"),
     );
     const grades = { "CLI-001": "minor", "CLI-002": "patch", "*": "patch" } as const;
-    expect(docRevise(repo, "prd", undefined, { ...next(), grades }).version).toBe("1.1.0");
+    expect(docRevise(repo, "proposal", undefined, { ...next(), grades }).version).toBe("1.1.0");
 
-    const doc = loadDoc(repo, "prd");
+    const doc = loadDoc(repo, "proposal");
     expect(doc?.meta.revisions?.at(-1)).toEqual({ version: "1.1.0", date: "2026-10-03", items: grades });
     expect(doc?.unrecorded).toBe(false);
   });
 
   it("지운 항목은 major, 새 항목은 minor 이상으로 고정한다", () => {
-    edit("prd", undefined, (text) => text.replace("### [CLI-002] 갱신\n\n갱신한다.\n", "### [CLI-003] 점검\n\n점검한다.\n"));
-    expect(docChanges(repo, "prd", undefined).floors).toEqual({ "CLI-002": "major", "CLI-003": "minor" });
+    edit("proposal", undefined, (text) => text.replace("### [CLI-002] 갱신\n\n갱신한다.\n", "### [CLI-003] 점검\n\n점검한다.\n"));
+    expect(docChanges(repo, "proposal", undefined).floors).toEqual({ "CLI-002": "major", "CLI-003": "minor" });
     expect(() =>
-      docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-002": "minor", "CLI-003": "minor" } }),
+      docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-002": "minor", "CLI-003": "minor" } }),
     ).toThrow(/major/);
     expect(() =>
-      docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-002": "major", "CLI-003": "patch" } }),
+      docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-002": "major", "CLI-003": "patch" } }),
     ).toThrow(/minor 이상/);
-    expect(docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-002": "major", "CLI-003": "minor" } }).version).toBe(
+    expect(docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-002": "major", "CLI-003": "minor" } }).version).toBe(
       "2.0.0",
     );
   });
 
   it("바뀐 곳이 없으면 개정을 기록하지 않는다", () => {
-    expect(() => docRevise(repo, "prd", undefined, { ...next(), grades: {} })).toThrow(/바뀐 곳이 없다/);
+    expect(() => docRevise(repo, "proposal", undefined, { ...next(), grades: {} })).toThrow(/바뀐 곳이 없다/);
   });
 
   it("버전을 올리지 않고 고친 본문을 미기록 변경으로 잡는다", () => {
-    edit("prd", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다."));
-    expect(loadDoc(repo, "prd")?.unrecorded).toBe(true);
-    expect(status(repo).project.prd?.unrecorded).toBe(true);
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "설치하고 기록한다."));
+    expect(loadDoc(repo, "proposal")?.unrecorded).toBe(true);
+    expect(status(repo).project.proposal?.unrecorded).toBe(true);
   });
 });
 
 describe("spec의 완료 조건", () => {
   beforeEach(() => {
-    docNew(repo, "prd", undefined, next());
-    docComplete(repo, "prd", undefined, next());
+    docNew(repo, "proposal", undefined, next());
+    docComplete(repo, "proposal", undefined, next());
     docNew(repo, "spec", "login", next());
   });
 
-  it("spec을 만들면 checklist도 함께 만들고 prd의 버전을 기준으로 적는다", () => {
-    expect(loadDoc(repo, "spec", "login")?.meta.based_on).toEqual({ prd: { version: "1.0.0" } });
+  it("spec을 만들면 checklist도 함께 만들고 기획서의 버전을 기준으로 적는다", () => {
+    expect(loadDoc(repo, "spec", "login")?.meta.based_on).toEqual({ proposal: { version: "1.0.0" } });
     expect(loadDoc(repo, "checklist", "login")?.meta).toEqual({ status: "draft" });
   });
 
@@ -169,12 +169,12 @@ describe("spec의 완료 조건", () => {
     expect(docComplete(repo, "spec", "login", next()).version).toBe("1.0.0");
   });
 
-  it("의존 항목은 prd에 있는 ID여야 한다", () => {
+  it("의존 항목은 기획서에 있는 ID여야 한다", () => {
     passChecklist("login");
-    expect(() => docComplete(repo, "spec", "login", { ...next(), depends: ["CLI-009"] })).toThrow(/prd에 없는/);
+    expect(() => docComplete(repo, "spec", "login", { ...next(), depends: ["CLI-009"] })).toThrow(/기획서에 없는/);
     docComplete(repo, "spec", "login", { ...next(), depends: ["CLI-002", "CLI-001"] });
     expect(loadDoc(repo, "spec", "login")?.meta.based_on).toEqual({
-      prd: { version: "1.0.0", items: ["CLI-001", "CLI-002"] },
+      proposal: { version: "1.0.0", items: ["CLI-001", "CLI-002"] },
     });
     expect(loadDoc(repo, "checklist", "login")?.meta).toEqual({ status: "pass", based_on: { spec: { version: "1.0.0" } } });
   });
@@ -191,8 +191,8 @@ describe("spec의 완료 조건", () => {
 
 describe("착수 게이트", () => {
   beforeEach(() => {
-    docNew(repo, "prd", undefined, next());
-    docComplete(repo, "prd", undefined, next());
+    docNew(repo, "proposal", undefined, next());
+    docComplete(repo, "proposal", undefined, next());
   });
 
   it("spec이 없으면 blueprint를 시작할 수 없다", () => {
@@ -236,35 +236,35 @@ describe("착수 게이트", () => {
     expect(stageGate(repo, "blueprint", "login")).toMatchObject({ action: "pass", mode: "revise" });
   });
 
-  it("prd와 spec 사이의 뒤처짐은 보고만 하고 막지 않는다", () => {
+  it("기획서와 spec 사이의 뒤처짐은 보고만 하고 막지 않는다", () => {
     completeSpec("login", ["CLI-001"]);
-    edit("prd", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다."));
-    const result = docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-001": "major" } });
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다."));
+    const result = docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-001": "major" } });
 
-    expect(result.stale).toMatchObject([{ feature: "login", lower: "spec", upper: "prd", verdict: "behind-major" }]);
+    expect(result.stale).toMatchObject([{ feature: "login", lower: "spec", upper: "proposal", verdict: "behind-major" }]);
     expect(stageGate(repo, "blueprint", "login").action).toBe("pass");
   });
 
   it("한 항목에만 의존하는 spec은 그 항목의 등급만 따른다", () => {
     completeSpec("login", ["CLI-002"]);
-    edit("prd", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다.").replace("갱신한다.", "갱신 한다."));
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다.").replace("갱신한다.", "갱신 한다."));
     const grades = { "CLI-001": "major", "CLI-002": "patch" } as const;
-    expect(docRevise(repo, "prd", undefined, { ...next(), grades }).stale).toMatchObject([{ verdict: "behind-patch" }]);
+    expect(docRevise(repo, "proposal", undefined, { ...next(), grades }).stale).toMatchObject([{ verdict: "behind-patch" }]);
   });
 });
 
 describe("영향 없음 확인(Flow C)", () => {
   it("자기 버전은 그대로 두고 기준 버전만 올린다", () => {
-    docNew(repo, "prd", undefined, next());
-    docComplete(repo, "prd", undefined, next());
+    docNew(repo, "proposal", undefined, next());
+    docComplete(repo, "proposal", undefined, next());
     completeSpec("login");
-    edit("prd", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다."));
-    docRevise(repo, "prd", undefined, { ...next(), grades: { "CLI-001": "major" } });
+    edit("proposal", undefined, (text) => text.replace("설치한다.", "전혀 다르게 설치한다."));
+    docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-001": "major" } });
 
-    expect(docConfirm(repo, "spec", "login")).toEqual({ updated: ["prd"] });
+    expect(docConfirm(repo, "spec", "login")).toEqual({ updated: ["proposal"] });
     const spec = loadDoc(repo, "spec", "login");
     expect(spec?.meta.version).toBe("1.0.0");
-    expect(spec?.meta.based_on).toEqual({ prd: { version: "2.0.0" } });
+    expect(spec?.meta.based_on).toEqual({ proposal: { version: "2.0.0" } });
     expect(spec?.unrecorded).toBe(false);
   });
 
