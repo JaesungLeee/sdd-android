@@ -48,7 +48,7 @@
 | `--acknowledged` | 확인 필요 판정을 사용자가 계속하기로 했다는 표시. 중단 판정에서는 이 옵션이 있어도 거부한다 |
 | `--restart` | `doc import proposal`에서 체인을 새로 시작한다. 지금의 기획서를 잇지 않는 기획서나 작성 중인 기획서를 덮어쓰고, 모든 spec의 `based_on.proposal`을 비운다 |
 | `--grade <등급>`, `--grade <항목=등급>` | 개정 등급. 기획서와 constitution은 항목마다(`--grade CLI-001=minor --grade '*'=patch`), 그 밖은 하나(`--grade minor`) |
-| `--depends <ID,ID>` | spec이 의존하는 기획서 항목 |
+| `--depends <ID,ID>` | spec이 의존하는 기획서 항목. 기획서 기준이 비어 있는 spec의 `doc confirm`에는 반드시 준다. 의존하는 항목이 없으면 `--depends ""` |
 | `--root <경로>` | 저장소 루트를 지정한다. 없으면 환경 변수 `SDD_ANDROID_ROOT`를 보고, 그것도 없으면 저장소의 번들은 자기 위치에서, `npx`로 부른 CLI는 작업 디렉터리에서 위로 `.sdd-android/config.yaml`을 찾는다 |
 | `--version`, `--help`(`-h`) | 버전, 명령 목록 |
 
