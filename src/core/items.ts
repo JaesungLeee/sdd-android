@@ -14,6 +14,8 @@ export interface ItemSplit {
   duplicates: string[];
   /** 두 번 이상 나온 항목 ID에서, 문서에 나온 순서대로의 본문. 병합으로 번호가 겹쳤을 때 어느 쪽이 들어온 것인지 가리는 데 쓴다. */
   occurrences: Map<string, string[]>;
+  /** 다른 항목 안에 있어 항목으로 세지 않은 항목 제목의 ID. 그 내용은 바깥 항목에 든다. */
+  nested: string[];
 }
 
 /**
@@ -28,6 +30,7 @@ export function splitItems(body: string): ItemSplit {
   const all = new Map<string, string[][]>();
   const outside: string[] = [];
   const duplicates = new Set<string>();
+  const nested: string[] = [];
 
   let current: { id: string; level: number; lines: string[] } | null = null;
   let fence: string | null = null;
@@ -56,6 +59,7 @@ export function splitItems(body: string): ItemSplit {
       const level = (heading[1] ?? "").length;
       if (current && level <= current.level) close();
       const item = ITEM_HEADING.exec(heading[2] ?? "");
+      if (item && current) nested.push(item[1] as string);
       if (item && !current) {
         const id = item[1] as string;
         if (items.has(id)) duplicates.add(id);
@@ -73,6 +77,7 @@ export function splitItems(body: string): ItemSplit {
     items: new Map([...items].map(([id, lines]) => [id, lines.join("\n")])),
     outside: outside.join("\n"),
     duplicates: [...duplicates].sort(),
+    nested,
     occurrences: new Map(
       [...all].filter(([, list]) => list.length > 1).map(([id, list]) => [id, list.map((lines) => lines.join("\n"))]),
     ),

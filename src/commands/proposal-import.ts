@@ -101,8 +101,12 @@ export function validateProposal(text: string): Checked {
     if (Object.hasOwn(meta, "revisions")) checkRevisions(meta.revisions, meta.version, problems);
   }
 
-  const duplicates = splitItems(parsed.body).duplicates;
-  if (duplicates.length > 0) problems.push(`항목 ID가 중복됐다: ${duplicates.join(", ")}`);
+  const split = splitItems(parsed.body);
+  if (split.duplicates.length > 0) problems.push(`항목 ID가 중복됐다: ${split.duplicates.join(", ")}`);
+  // 상위가 중첩된 항목에만 등급을 매기면, 바깥 항목에 의존하는 spec이 뒤처진 것으로 나오지 않는다.
+  if (split.nested.length > 0) {
+    problems.push(`항목 안에 다른 항목의 제목이 있다: ${split.nested.join(", ")}. 항목은 같은 수준의 제목으로 나란히 둔다`);
+  }
 
   if (problems.length > 0) {
     throw new Refusal(["받은 기획서가 형식에 맞지 않아 가져오지 않았다. 아무것도 쓰지 않았다.", ...problems.map((problem) => `- ${problem}`)].join("\n"));
