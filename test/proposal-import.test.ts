@@ -238,6 +238,12 @@ describe("받은 기획서의 검사", () => {
     expect(check(repo).ok).toBe(true);
   });
 
+  it("항목 안에 다른 항목의 제목이 있으면 거부한다", async () => {
+    const nested = proposal("1.0.0", [R1], body({ one: "설치한다.\n\n#### [CLI-004] 설치 확인\n\n확인한다." }));
+    expect(await refusal(importFrom(nested))).toMatch(/항목 안에 다른 항목의 제목이 있다: CLI-004/);
+    expect(fs.existsSync(docPath(repo, "proposal"))).toBe(false);
+  });
+
   it("여러 문제를 한 번에 알리고 아무것도 쓰지 않는다", async () => {
     const text = [
       "---",

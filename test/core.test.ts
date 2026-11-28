@@ -105,6 +105,15 @@ describe("splitItems", () => {
   it("중복된 ID를 알린다", () => {
     expect(splitItems("### [A-001] 하나\n\n### [A-001] 둘").duplicates).toEqual(["A-001"]);
   });
+
+  it("항목 안의 더 깊은 항목 제목은 항목으로 세지 않고 따로 알린다", () => {
+    const body = "### [A-001] 하나\n\n#### [A-002] 안쪽\n\n내용\n\n```\n#### [A-003] 코드\n```\n\n### [A-004] 넷\n";
+    const nested = splitItems(body);
+    expect([...nested.items.keys()]).toEqual(["A-001", "A-004"]);
+    expect(nested.items.get("A-001")).toContain("#### [A-002] 안쪽");
+    expect(nested.nested).toEqual(["A-002"]);
+    expect(split.nested).toEqual([]);
+  });
 });
 
 describe("hashBody", () => {
