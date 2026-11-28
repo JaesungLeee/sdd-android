@@ -227,7 +227,7 @@ function plan(repo: Repo, checked: Checked, incoming: Hashes, restart: boolean):
     const added = checked.revisions.slice(before.length);
     const missed = uncovered(existing.recorded?.hashes ?? existing.current, incoming, added);
     const warnings = missed.map(
-      (id) => `${id === OUTSIDE ? "항목 밖(*)" : id}이 바뀌었는데 새 개정 기록의 items에 없다. 그것에 의존하는 spec이 뒤처진 것으로 나오지 않는다. 상위의 개정 기록을 확인한다`,
+      (id) => `바뀐 곳(${id === OUTSIDE ? "항목 밖, *" : id})이 새 개정 기록의 items에 없다. 그것에 의존하는 spec이 뒤처진 것으로 나오지 않는다. 상위의 개정 기록을 확인한다`,
     );
     return { mode: "update", previous, warnings };
   }

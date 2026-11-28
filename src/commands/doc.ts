@@ -393,8 +393,10 @@ function checkItemGrades(diff: HashDiff, grades: Record<string, Grade>): Record<
 }
 
 export interface ConfirmResult {
-  /** 기준 버전을 올린 상위 문서. */
+  /** 기준 버전을 올린 상위 문서. 기준이 비어 있다가 새로 걸린 것도 든다. */
   updated: string[];
+  /** `--depends`로 적은 의존 항목. 주지 않았으면 없다. */
+  depends?: string[];
 }
 
 /**
@@ -413,11 +415,15 @@ export function docConfirm(
 
   const meta: Meta = { ...doc.meta };
   if (options.depends !== undefined && stage !== "spec") throw new Refusal("의존 항목은 spec에만 적는다");
-  const before = JSON.stringify(meta.based_on ?? {});
+  const before = meta.based_on ?? {};
   if (stage === "spec") applyDepends(repo, meta, options.depends);
-  const updated = refreshBases(repo, stage, feature, meta);
-  if (JSON.stringify(meta.based_on ?? {}) !== before) writeDoc(repo, stage, feature, meta, doc.body);
-  return { updated };
+  refreshBases(repo, stage, feature, meta);
+  // 의존 항목을 적으면서 비어 있던 기준이 함께 걸리므로, 무엇이 올랐는지는 쓰기 전후의 기준 버전으로 센다.
+  const after = meta.based_on ?? {};
+  const updated = Object.keys(after).filter((upper) => after[upper]?.version !== before[upper]?.version);
+  if (JSON.stringify(after) !== JSON.stringify(before)) writeDoc(repo, stage, feature, meta, doc.body);
+  const depends = options.depends !== undefined ? after.proposal?.items : undefined;
+  return { updated, ...(depends ? { depends } : {}) };
 }
 
 export interface ChecklistResult {

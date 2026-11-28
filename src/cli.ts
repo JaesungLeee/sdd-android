@@ -491,7 +491,11 @@ ${formatOpenApiSources(result.sources)}`, data: result };
       }
       case "confirm": {
         const result = docConfirm(repo, stage, second, { depends });
-        const text = result.updated.length > 0 ? `기준 버전을 올렸다: ${result.updated.join(", ")}` : "올릴 기준 버전이 없다.";
+        const lines = [
+          ...(result.updated.length > 0 ? [`기준 버전을 올렸다: ${result.updated.join(", ")}`] : []),
+          ...(result.depends ? [`의존 항목을 적었다: ${result.depends.join(", ") || "없음"}`] : []),
+        ];
+        const text = lines.length > 0 ? lines.join("\n") : "올릴 기준 버전이 없다.";
         return { text, data: result };
       }
     }

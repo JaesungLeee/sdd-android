@@ -359,7 +359,7 @@ describe("같은 체인의 갱신", () => {
     expect(verdict("install")).toBe("base-missing");
     expect(check(repo).ok).toBe(true);
 
-    docConfirm(repo, "spec", "install", { depends: ["CLI-002"] });
+    expect(docConfirm(repo, "spec", "install", { depends: ["CLI-002"] })).toEqual({ updated: ["proposal"], depends: ["CLI-002"] });
     expect(loadDoc(repo, "spec", "install")?.meta.based_on?.proposal).toEqual({ version: "1.1.0", items: ["CLI-002"] });
     expect(verdict("install")).toBe("match");
     expect(check(repo).ok).toBe(true);
