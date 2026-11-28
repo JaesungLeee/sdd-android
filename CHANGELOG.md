@@ -25,7 +25,7 @@
 
 - PRD를 위키와 같은 이름의 기획서로 바꿨다. 문서는 `docs/project-proposal.md`, 스킬은 `/proposal`, 템플릿은 `.sdd-android/templates/project-proposal.md`, 단계 이름은 `proposal`이다(`doc new proposal`, `gate proposal`). spec의 기준은 `based_on.proposal`에 적는다. 옛 단계 이름 `prd`를 주면 새 이름을 알리고 거부한다.
 - `upgrade`가 PRD를 기획서의 새 이름으로 옮긴다. 문서, 해시 파일, spec의 기준, `/prd` 스킬, 템플릿이다. 고친 스킬과 템플릿은 새 이름으로 옮기고 새 버전을 `.new`로 옆에 둔다. 새 이름의 문서가 이미 있으면 옮기지 않고 알린다.
-- 옛 이름이 남아 있으면 `check`가 오류로 알린다. 남은 `/prd` 스킬 디렉터리는 경고다.
+- 옛 이름이 남아 있으면 `check`가 오류로 알린다. 남은 `/prd` 스킬 디렉터리는 경고다. `status`와 `gate`도 남은 곳을 알리고, `docs/prd.md`가 남아 있으면 기획서를 새로 쓰거나 가져오지 않는다. upgrade 전에 딴 브랜치를 병합했다면 upgrade를 다시 실행한다.
 - `init`이 설치를 마친 뒤 구현 단계의 검사 명령도 지금 정할지 묻는다. 따로 `impl setup`을 칠 필요가 없다. `--yes`로 설치하면 묻지 않는다.
 - 터미널에서 `impl setup`을 인자 없이 실행하면 묻는다. 프로젝트에서 찾은 Lint 도구를 번호로 고르고, Konsist를 찾았으면 돌릴지, flavor가 있거나 Kotlin/JVM인 모듈이 있으면 모듈별 명령을 적을지 묻는다. 전에는 찾은 명령을 보여 주기만 하고 `--lint`로 다시 쳐야 했다. 인자를 주면 전처럼 묻지 않는다.
 

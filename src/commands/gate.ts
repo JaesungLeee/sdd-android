@@ -2,6 +2,7 @@ import { FINAL_ID, parseTasks } from "../core/breakdown.js";
 import { judgeChain, RELATIONS, type Action, type RelationResult, type Verdict } from "../core/chain.js";
 import { readCheckpoint } from "../core/checkpoint.js";
 import type { DocKind } from "../core/hash.js";
+import type { LegacyName } from "../core/legacy.js";
 import { proposalSource } from "../core/proposal-source.js";
 import { isFeatureStage, isStage, listFeatures, loadDocs, toStates, type Repo, type Stage } from "../core/repo.js";
 
@@ -184,9 +185,15 @@ export function describeReason(reason: GateReason): string {
   return `${reason.doc}: ${VERDICT_TEXT[reason.verdict]}${against}`;
 }
 
-export function formatGate(results: GateResult[]): string {
-  if (results.length === 0) return "feature가 없다.";
-  const lines: string[] = [];
+/** 남은 옛 이름의 안내. 옛 이름의 문서는 판정에 들어가지 않아, 판정만 보면 없는 것처럼 보인다. */
+export function formatLegacy(legacy: LegacyName[]): string[] {
+  if (legacy.length === 0) return [];
+  return ["옛 이름(prd)이 남아 있어 판정에 들어가지 않았다. npx sdd-android@latest upgrade를 실행한다:", ...legacy.map((name) => `  - ${name.where}`)];
+}
+
+export function formatGate(results: GateResult[], legacy: LegacyName[] = []): string {
+  const lines: string[] = formatLegacy(legacy);
+  if (results.length === 0) return [...lines, "feature가 없다."].join("\n");
   for (const result of results) {
     const name = result.feature ?? result.stage;
     const confirmed = "confirmed" in result && result.confirmed ? " — 체크포인트의 결정을 따른다" : "";

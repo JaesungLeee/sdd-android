@@ -9,7 +9,10 @@ import { check } from "../src/commands/check.js";
 import { docChecklist, docComplete, docNew } from "../src/commands/doc.js";
 import { init } from "../src/commands/init.js";
 import { promptInit } from "../src/commands/init-prompt.js";
-import { formatInitImport, importAfterInit, type InitImport } from "../src/commands/proposal-import.js";
+import { docImport, formatInitImport, importAfterInit, type InitImport } from "../src/commands/proposal-import.js";
+import { formatStatus, status } from "../src/commands/status.js";
+import { formatGate, gateAll } from "../src/commands/gate.js";
+import { legacyNames } from "../src/core/legacy.js";
 import { initQuietly, SETUP_HINT } from "../src/commands/init-run.js";
 import { proposalSource } from "../src/core/proposal-source.js";
 import type { Fetch } from "../src/openapi/spec.js";
@@ -888,6 +891,35 @@ describe("upgrade: 기획서의 옛 이름", () => {
       { level: "warn", where: ".claude/skills/sdd-prd/" },
     ]);
     expect(problems[0]?.message).toMatch(/새 이름은 docs\/project-proposal\.md다\. npx sdd-android@latest upgrade/);
+  });
+
+  it("올리기 전의 status와 gate는 옛 이름을 알리고, 기획서를 새로 쓰거나 가져오지 않는다", async () => {
+    const repo = openRepo(target);
+    const left = ["docs/prd.md", ".sdd-android/hashes/prd.md.hash", "docs/specs/login/spec.md"];
+    expect(status(repo).legacy?.map((name) => name.where)).toEqual(left);
+    expect(formatStatus(status(repo))).toMatch(/^옛 이름\(prd\)이 남아 있어 판정에 들어가지 않았다\. npx sdd-android@latest upgrade를 실행한다:\n  - docs\/prd\.md/);
+    const gate = formatGate(gateAll(repo, "proposal"), legacyNames(repo));
+    expect(gate.split("\n").slice(0, 4)).toEqual([
+      "옛 이름(prd)이 남아 있어 판정에 들어가지 않았다. npx sdd-android@latest upgrade를 실행한다:",
+      ...left.map((where) => `  - ${where}`),
+    ]);
+
+    expect(() => docNew(repo, "proposal", undefined, today)).toThrow(/옛 이름의 기획서가 남아 있다: docs\/prd\.md\. 새로 쓰거나 가져오기 전에 npx sdd-android@latest upgrade/);
+    const file = path.join(tempDir("proposal-src"), "p.md");
+    fs.writeFileSync(file, "---\nversion: 1.0.0\nstatus: created\ncreated: 2026-10-01\nupdated: 2026-10-01\nrevisions:\n  - version: 1.0.0\n    date: 2026-10-01\n---\n# 기획서\n");
+    await expect(docImport(repo, file)).rejects.toThrow(/옛 이름의 기획서가 남아 있다/);
+    expect(fs.existsSync(at("docs", "project-proposal.md"))).toBe(false);
+
+    // 새 이름도 있으면 upgrade가 옮기지 못하므로 남길 쪽을 정하라고 한다.
+    fs.copyFileSync(at("docs", "prd.md"), at("docs", "project-proposal.md"));
+    expect(() => docNew(repo, "proposal", undefined, today)).toThrow(/새 이름\(docs\/project-proposal\.md\)도 있어 upgrade가 옮기지 못한다/);
+  });
+
+  it("올린 뒤의 status와 gate에는 옛 이름의 안내가 없다", () => {
+    run();
+    const repo = openRepo(target);
+    expect(status(repo).legacy).toBeUndefined();
+    expect(formatGate(gateAll(repo, "proposal"), legacyNames(repo))).not.toMatch(/옛 이름/);
   });
 
   it("문서, 해시, spec의 기준, 스킬과 템플릿을 새 이름으로 옮기고 check가 통과한다", () => {

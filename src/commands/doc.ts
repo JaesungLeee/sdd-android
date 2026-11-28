@@ -5,6 +5,7 @@ import { FINAL_ID, liveTasks, parseTasks, setChecked } from "../core/breakdown.j
 import { judgeChain, judgeRelation, RELATIONS, type RelationResult } from "../core/chain.js";
 import { hasConflictMarker, parseDoc, type Meta } from "../core/frontmatter.js";
 import { BODY, diffHashes, hasItems, isUnchanged, OUTSIDE, sha256, type DocKind, type HashDiff } from "../core/hash.js";
+import { refuseLegacyProposal } from "../core/legacy.js";
 import { normalizeText } from "../core/normalize.js";
 import { assertNotImported } from "../core/proposal-source.js";
 import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
@@ -172,6 +173,7 @@ export interface NewResult {
 export function docNew(repo: Repo, stage: Stage, featureArg: string | undefined, options: WriteOptions): NewResult {
   const feature = requireFeature(stage, featureArg);
   refuseImported(repo, stage);
+  if (stage === "proposal") refuseLegacyProposal(repo);
   const file = docPath(repo, stage, feature);
   if (fs.existsSync(file)) throw new Refusal(`이미 있는 문서다: ${file}. 고친 뒤 doc changes와 doc revise를 쓴다.`);
   ensureGate(repo, stage, feature, options.acknowledged);

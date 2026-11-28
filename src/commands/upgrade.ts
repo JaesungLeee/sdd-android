@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Assets } from "../core/assets.js";
 import { LAUNCHER_PATH, markExecutable } from "../core/launcher.js";
+import { legacyProposalFiles } from "../core/legacy.js";
 import { hashContent, readManifest, writeManifest, type Manifest } from "../core/manifest.js";
 import { docPath, hashPath, listFeatures, loadDoc, openRepo, Refusal, writeDoc, type Repo } from "../core/repo.js";
 import { skillName } from "../core/skilltext.js";
@@ -199,17 +200,6 @@ function renamedFiles(prefix: string): [string, string][] {
   return [
     [`.claude/skills/${skillName("prd", prefix)}/SKILL.md`, `.claude/skills/${skillName("proposal", prefix)}/SKILL.md`],
     [".sdd-android/templates/prd.md", ".sdd-android/templates/project-proposal.md"],
-  ];
-}
-
-/** 옛 이름의 기획서 문서와 해시 파일. `check`도 이것으로 남은 것을 찾는다. */
-export function legacyProposalFiles(repo: Repo): { from: string; to: string }[] {
-  const rel = (file: string) => path.relative(repo.root, file);
-  const doc = docPath(repo, "proposal");
-  const hash = hashPath(repo, "proposal");
-  return [
-    { from: rel(path.join(path.dirname(doc), "prd.md")), to: rel(doc) },
-    { from: rel(path.join(path.dirname(hash), "prd.md.hash")), to: rel(hash) },
   ];
 }
 

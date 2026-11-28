@@ -3,11 +3,12 @@ import { judgeChain, type RelationResult } from "../core/chain.js";
 import { countTasks, FINAL_ID, parseTasks } from "../core/breakdown.js";
 import { checkpointPath } from "../core/checkpoint.js";
 import type { DocKind } from "../core/hash.js";
+import { legacyNames, type LegacyName } from "../core/legacy.js";
 import { proposalSource } from "../core/proposal-source.js";
 import { listFeatures, loadDoc, loadDocs, toStates, type LoadedDoc, type Repo } from "../core/repo.js";
 import { countPrinciples, parsePrinciples, type PrincipleCount } from "../core/principles.js";
 import { countChecks } from "./doc.js";
-import { verdictText } from "./gate.js";
+import { formatLegacy, verdictText } from "./gate.js";
 
 export interface DocSummary {
   status?: string;
@@ -32,6 +33,8 @@ export interface StatusResult {
   principles?: PrincipleCount;
   /** 기획서를 가져오는 출처. 있으면 기획서는 레포 밖에서 만든 것이다. */
   source?: string;
+  /** 남은 옛 이름. upgrade가 옮기기 전에는 판정에 들어가지 않는다. */
+  legacy?: LegacyName[];
   features: FeatureStatus[];
 }
 
@@ -75,7 +78,14 @@ export function status(repo: Repo, only?: string): StatusResult {
     features.push(feature);
   }
   const source = proposalSource(repo);
-  return { project, ...(principles && principles.total > 0 ? { principles } : {}), ...(source ? { source } : {}), features };
+  const legacy = legacyNames(repo);
+  return {
+    project,
+    ...(principles && principles.total > 0 ? { principles } : {}),
+    ...(source ? { source } : {}),
+    ...(legacy.length > 0 ? { legacy } : {}),
+    features,
+  };
 }
 
 function describeDoc(kind: string, doc: DocSummary | undefined): string {
@@ -86,7 +96,8 @@ function describeDoc(kind: string, doc: DocSummary | undefined): string {
 }
 
 export function formatStatus(result: StatusResult): string {
-  const lines: string[] = [];
+  const lines: string[] = formatLegacy(result.legacy ?? []);
+  if (lines.length > 0) lines.push("");
   lines.push(describeDoc("constitution", result.project.constitution));
   if (result.principles) {
     const { total, tool, audit, unspecified } = result.principles;
