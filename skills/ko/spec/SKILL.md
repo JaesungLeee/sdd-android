@@ -149,6 +149,7 @@ spec을 다 채웠거나 고쳤으면 `checklist.md`로 검증한다. 체크리�
 
 - spec의 경로, 버전, feature 이름.
 - 기준 기획서 버전과 의존 항목. 기획서와 어긋나는 곳을 발견했으면 그 목록.
+- `doc complete`나 `doc revise`가 경고를 냈으면 그대로 전한다. 의존 항목 없이 기준을 걸었다는 경고면 의존 항목을 골라 사용자의 승인을 받고 `doc confirm spec {feature} --depends <ID,…>`로 고친다.
 - 체크리스트의 결과(통과한 수와 전체 수)와 남은 `TBD:`의 수.
 - 개정이라면 무엇이 바뀌었는지와 등급, 그리고 `doc revise`가 낸 뒤처진 하위 문서의 목록. MAJOR나 MINOR로 뒤처진 blueprint는 `/{{skill:blueprint}}`을 다시 실행해야 한다.
 - 입력에 있었지만 이 단계의 범위가 아니라 하지 않은 일.
