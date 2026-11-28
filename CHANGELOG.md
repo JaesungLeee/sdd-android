@@ -10,7 +10,7 @@
 - 올린 뒤 사용자가 해야 할 일이 있으면 버전 제목 바로 아래에 인용으로 먼저 적는다.
 -->
 
-## [Unreleased]
+## [0.6.0] - 2026-11-28
 
 > 올린 뒤: `upgrade`가 `docs/prd.md`를 `docs/project-proposal.md`로, 해시 파일과 spec의 `based_on.prd`도 새 이름으로 옮긴다. 옮긴 파일을 커밋한다. `/prd` 대신 `/proposal`을 쓴다.
 
