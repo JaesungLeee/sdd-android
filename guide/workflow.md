@@ -164,6 +164,7 @@ npx sdd-android@latest upgrade
   - `docs/prd.md`를 `docs/project-proposal.md`로, `.sdd-android/hashes/prd.md.hash`를 `project-proposal.md.hash`로 옮긴다. 새 이름의 파일이 이미 있으면 옮기지 않고 알린다.
   - spec의 `based_on.prd`를 `based_on.proposal`로 바꾼다. frontmatter만 다시 쓰고 본문은 그대로라 해시와 checklist가 유지된다.
   - `/prd` 스킬과 `templates/prd.md`는 새 이름(`/proposal`, `templates/project-proposal.md`)으로 바꾼다. 고친 파일은 새 이름으로 옮기고 새 버전을 `.new`로 옆에 둔다.
+  - 옮기기 전의 옛 이름은 판정에 들어가지 않는다. upgrade 전에 딴 브랜치를 병합해 `based_on.prd`가 다시 들어오는 경우가 그렇다. `status`와 `gate`가 맨 위에 남은 곳을 알리고, `doc new proposal`과 `doc import proposal`은 `docs/prd.md`가 있으면 거부한다. upgrade를 다시 실행하면 옮겨진다. 버전이 같아도 된다.
 - 변경 내역을 설치된 버전부터 새 버전까지 보여 준다.
 - 낮은 버전으로는 내리지 않는다.
 

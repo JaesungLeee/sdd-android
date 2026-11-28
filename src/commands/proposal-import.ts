@@ -11,6 +11,7 @@ import {
   writeProposalSource,
   type ProposalSource,
 } from "../core/proposal-source.js";
+import { refuseLegacyProposal } from "../core/legacy.js";
 import { docPath, listFeatures, loadDoc, openRepo, Refusal, writeDoc, writeFile, writeHashes, type Repo } from "../core/repo.js";
 import type { Fetch } from "../openapi/spec.js";
 import { bumpVersion, compareVersions, isGrade, isVersion, maxGrade, type Grade } from "../core/version.js";
@@ -271,6 +272,7 @@ export async function docImport(repo: Repo, sourceArg: string | undefined, optio
   const raw = sourceArg ?? previousSource;
   if (!raw) throw new Refusal("기획서의 출처가 없다. doc import proposal <URL|파일>로 준다. URL이면 기록되어 다음부터 생략할 수 있다.");
   const source = resolveSource(raw, options.cwd);
+  refuseLegacyProposal(repo);
 
   const text = (await readSource(source, options.fetch)).replace(/\r\n?/g, "\n");
   const checked = withSource(source, () => validateProposal(text));

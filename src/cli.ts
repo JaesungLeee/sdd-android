@@ -19,6 +19,7 @@ import { check, formatCheck } from "./commands/check.js";
 import { docImport, formatImport, formatInitImport } from "./commands/proposal-import.js";
 import { FIGMA_HINT, formatInit, initData, initQuietly, installAndImport, SETUP_HINT } from "./commands/init-run.js";
 import { fixCheck, formatFixCheck } from "./commands/fix.js";
+import { legacyNames } from "./core/legacy.js";
 import { formatGate, gateAll, isGateStage, verdictText, type GateStage } from "./commands/gate.js";
 import { figmaSetup, figmaShow, formatFigmaSetup, formatFigmaShow } from "./commands/figma.js";
 import { formatHookOutput, hookWrite } from "./commands/hook.js";
@@ -295,7 +296,7 @@ async function run(argv: string[]): Promise<{ text: string; data: unknown; exitC
   }
   if (command === "gate") {
     const result = gateAll(repo, requireGateStage(rest[0]));
-    return { text: formatGate(result), data: result };
+    return { text: formatGate(result, legacyNames(repo)), data: result };
   }
   if (command === "fix") {
     const [action, featureArg, fixArg] = rest;

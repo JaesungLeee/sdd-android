@@ -4,6 +4,7 @@ import { FINAL_ID, liveTasks, parseTasks, validateTasks } from "../core/breakdow
 import { RELATIONS } from "../core/chain.js";
 import { BODY, hasItems, OUTSIDE, type DocKind } from "../core/hash.js";
 import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
+import { legacyNames, UPGRADE_HINT } from "../core/legacy.js";
 import { LOCAL_CONFIG_FILE, readLocalConfig } from "../core/local-config.js";
 import { hashContent, readManifest } from "../core/manifest.js";
 import { listFeatures, loadDoc, type LoadedDoc, type Repo } from "../core/repo.js";
@@ -16,7 +17,6 @@ import { proposalShapeProblem, readProposalConfig, readProposalSourceRaw } from 
 import { skillName } from "../core/skilltext.js";
 import { duplicateItems } from "./doc.js";
 import { figmaStories } from "./impl.js";
-import { legacyProposalFiles } from "./upgrade.js";
 
 export interface Problem {
   level: "error" | "warn";
@@ -133,19 +133,10 @@ function checkProposalSource(repo: Repo, add: Add): void {
 
 /** 기획서의 옛 이름(prd)이 남았는지. upgrade가 옮긴다. 남은 문서는 사슬 판정에 들어가지 않는다. */
 function checkLegacyNames(repo: Repo, add: Add): void {
-  const upgrade = "npx sdd-android@latest upgrade를 실행한다";
-  for (const { from, to } of legacyProposalFiles(repo)) {
-    if (fs.existsSync(path.join(repo.root, from))) add("error", from, `옛 이름이 남아 있다. 새 이름은 ${to}다. ${upgrade}`);
-  }
-  for (const feature of listFeatures(repo)) {
-    const spec = loadDoc(repo, "spec", feature);
-    if (spec?.meta.based_on && Object.hasOwn(spec.meta.based_on, "prd")) {
-      add("error", rel(repo, spec.path), `옛 이름이 남아 있다: based_on.prd. 새 이름은 based_on.proposal이다. ${upgrade}`);
-    }
-  }
+  for (const { where, message } of legacyNames(repo)) add("error", where, message);
   const skill = path.join(".claude", "skills", skillName("prd", repo.config.prefix));
   if (fs.existsSync(path.join(repo.root, skill))) {
-    add("warn", `${skill}/`, `옛 이름의 스킬이 남아 있다. 이제 /${skillName("proposal", repo.config.prefix)}을 쓴다. ${upgrade}. 그래도 남으면 고친 내용을 옮긴 뒤 지운다`);
+    add("warn", `${skill}/`, `옛 이름의 스킬이 남아 있다. 이제 /${skillName("proposal", repo.config.prefix)}을 쓴다. ${UPGRADE_HINT}. 그래도 남으면 고친 내용을 옮긴 뒤 지운다`);
   }
 }
 
