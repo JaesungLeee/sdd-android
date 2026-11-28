@@ -124,7 +124,8 @@ jobs:
           name: release
           path: release
       # 토큰 없이 OIDC로 인증한다. 공개 저장소면 provenance가 저절로 붙는다
-      - run: npm publish "release/sdd-android-${{ needs.detect.outputs.version }}.tgz"
+      # ./ 없이 쓰면 npm이 release/…를 GitHub 저장소(user/repo)로 읽는다
+      - run: npm publish "./release/sdd-android-${{ needs.detect.outputs.version }}.tgz"
 
   tag:
     needs: [detect, package, publish]
@@ -156,9 +157,10 @@ jobs:
 
   github-release:
     needs: [detect, package, tag]
+    # 태그를 건너뛴 것은 이미 있어서일 때만 통과한다. 배포가 실패해 건너뛰었으면 만들지 않는다
     if: >-
       always() && needs.package.result == 'success'
-      && (needs.tag.result == 'success' || needs.tag.result == 'skipped')
+      && (needs.tag.result == 'success' || (needs.tag.result == 'skipped' && needs.detect.outputs.tag == 'true'))
       && needs.detect.outputs.release == 'false'
     runs-on: ubuntu-latest
     permissions:
