@@ -329,7 +329,9 @@ describe("같은 체인의 갱신", () => {
   });
 
   it("같은 버전인데 본문이 다르면 거부한다", async () => {
-    expect(await refusal(importFrom(proposal("1.0.0", [R1], body({ one: "다르다." }))))).toMatch(/같은 버전\(1\.0\.0\)인데 본문이 다르다/);
+    const message = await refusal(importFrom(proposal("1.0.0", [R1], body({ one: "다르다." }))));
+    expect(message).toMatch(/같은 버전\(1\.0\.0\)인데 본문이 다르다/);
+    expect(message).toContain(`받은 곳: ${URL_V}`);
   });
 
   it("낮은 버전은 거부한다", async () => {
@@ -337,6 +339,7 @@ describe("같은 체인의 갱신", () => {
     const message = await refusal(importFrom(V1));
     expect(message).toMatch(/낮다/);
     expect(message).toContain("--restart");
+    expect(message).toContain(`받은 곳: ${URL_V}`);
   });
 
   it("레포 안에서 고친 기획서는 --restart여도 거부한다", async () => {
@@ -344,6 +347,7 @@ describe("같은 체인의 갱신", () => {
     fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("설치한다.", "레포에서 고쳤다."));
     const text = proposal("1.1.0", [R1, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "바꿨다." }));
     expect(await refusal(importFrom(text))).toMatch(/레포 안에서 고쳐졌다/);
+    expect(await refusal(importFrom(text))).not.toContain("받은 곳");
     expect(await refusal(importFrom(text, { restart: true }))).toMatch(/레포 안에서 고쳐졌다/);
   });
 
@@ -376,7 +380,9 @@ describe("같은 체인의 갱신", () => {
 
   it("다른 체인은 거부하고, --restart면 spec의 기획서 기준을 비운다. 의존 항목을 다시 걸 수 있다", async () => {
     const other = proposal("1.1.0", [{ version: "1.0.0", date: "2026-09-01" }, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "다른 체인." }));
-    expect(await refusal(importFrom(other))).toMatch(/잇지 않는다.*--restart/s);
+    const message = await refusal(importFrom(other));
+    expect(message).toMatch(/잇지 않는다.*--restart/s);
+    expect(message).toContain(`받은 곳: ${URL_V}`);
     expect(loadDoc(repo, "proposal")?.meta.version).toBe("1.0.0");
 
     const result = await importFrom(other, { restart: true });

@@ -74,6 +74,9 @@ interface Checked {
   revisions: Revision[];
 }
 
+/** 받은 내용 때문에 거부한다. 레포 쪽 사정(작성 중, 로컬 수정)으로 거부하는 것과 나눠, 받은 곳을 덧붙인다. */
+class ReceivedRefusal extends Refusal {}
+
 /** 받은 기획서의 형식을 본다. 문제를 모두 모아 한 번에 거부한다. */
 export function validateProposal(text: string): Checked {
   const problems: string[] = [];
@@ -109,7 +112,7 @@ export function validateProposal(text: string): Checked {
   }
 
   if (problems.length > 0) {
-    throw new Refusal(["받은 기획서가 형식에 맞지 않아 가져오지 않았다. 아무것도 쓰지 않았다.", ...problems.map((problem) => `- ${problem}`)].join("\n"));
+    throw new ReceivedRefusal(["받은 기획서가 형식에 맞지 않아 가져오지 않았다. 아무것도 쓰지 않았다.", ...problems.map((problem) => `- ${problem}`)].join("\n"));
   }
   return { meta: parsed.meta, body: parsed.body, version: meta.version as string, revisions: meta.revisions as Revision[] };
 }
@@ -225,7 +228,7 @@ function plan(repo: Repo, checked: Checked, incoming: Hashes, restart: boolean):
         : [`버전과 본문은 같은데 개정 기록(revisions)이 지금의 기획서와 다르다. 쓰지 않았다. 다음 가져오기는 지금의 기록을 잇는지 본다. 상위의 개정 기록을 확인한다`];
       return { mode: "unchanged", previous, warnings };
     }
-    throw new Refusal(`같은 버전(${previous})인데 본문이 다르다. 상위에서 본문을 고쳤으면 개정을 기록해 버전을 올린 뒤 가져온다.`);
+    throw new ReceivedRefusal(`같은 버전(${previous})인데 본문이 다르다. 상위에서 본문을 고쳤으면 개정을 기록해 버전을 올린 뒤 가져온다.`);
   }
   const before = existing.meta.revisions ?? [];
   if (compareVersions(checked.version, previous) > 0 && continues(before, checked.revisions)) {
@@ -241,7 +244,7 @@ function plan(repo: Repo, checked: Checked, incoming: Hashes, restart: boolean):
       compareVersions(checked.version, previous) < 0
         ? `받은 버전(${checked.version})이 지금의 버전(${previous})보다 낮다`
         : `받은 기획서(${checked.version})의 개정 기록이 지금의 기획서(${previous})의 기록을 잇지 않는다`;
-    throw new Refusal(`${why}. 체인을 새로 시작하려면 --restart를 붙인다. 모든 spec의 기획서 기준(based_on.proposal)이 비워지고, feature마다 의존 항목을 다시 골라야 한다.`);
+    throw new ReceivedRefusal(`${why}. 체인을 새로 시작하려면 --restart를 붙인다. 모든 spec의 기획서 기준(based_on.proposal)이 비워지고, feature마다 의존 항목을 다시 골라야 한다.`);
   }
   return { mode: "restart", previous, warnings: [] };
 }
@@ -259,12 +262,12 @@ function specsToClear(repo: Repo): { feature: string; meta: Meta; body: string; 
   return found;
 }
 
-/** 받은 내용이 거부되면 어디서 받았는지 덧붙인다. 화면 주소를 바꿨으면 실제로 받은 주소가 다르기 때문이다. */
+/** 받은 내용이 거부되면 어디서 받았는지 덧붙인다. 기록된 출처를 썼거나 화면 주소를 바꿨으면 받은 곳이 메시지에 없기 때문이다. */
 function withSource<T>(source: ProposalSource, body: () => T): T {
   try {
     return body();
   } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
+    if (!(error instanceof ReceivedRefusal)) throw error;
     const converted = source.convertedFrom ? ` (${source.convertedFrom}에서 바꾼 주소)` : "";
     throw new Refusal(`${error.message}\n받은 곳: ${source.location}${converted}`);
   }
@@ -281,7 +284,7 @@ export async function docImport(repo: Repo, sourceArg: string | undefined, optio
   const text = (await readSource(source, options.fetch)).replace(/\r\n?/g, "\n");
   const checked = withSource(source, () => validateProposal(text));
   const incoming = hashBody("proposal", checked.body);
-  const { mode, previous, warnings } = plan(repo, checked, incoming, options.restart === true);
+  const { mode, previous, warnings } = withSource(source, () => plan(repo, checked, incoming, options.restart === true));
   const clearing = mode === "restart" ? specsToClear(repo) : [];
   const record = source.kind === "url" && previousSource !== source.location;
   if (record) {
