@@ -347,6 +347,33 @@ describe("같은 체인의 갱신", () => {
     expect(await refusal(importFrom(text, { restart: true }))).toMatch(/레포 안에서 고쳐졌다/);
   });
 
+  it("--restart 뒤에 완료나 개정이 의존 항목 없이 기준을 걸면 경고한다", async () => {
+    docNew(repo, "spec", "draft", next());
+    const other = proposal("1.1.0", [{ version: "1.0.0", date: "2026-09-01" }, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "다른 체인." }));
+    await importFrom(other, { restart: true });
+    const verify = (feature: string) => {
+      const file = docPath(repo, "checklist", feature);
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/- \[ \]/g, "- [x]"));
+      docChecklist(repo, feature);
+    };
+    const reviseSpec = (feature: string, depends?: string[]) => {
+      const file = docPath(repo, "spec", feature);
+      fs.writeFileSync(file, `${fs.readFileSync(file, "utf8")}\n더했다.\n`);
+      verify(feature);
+      return docRevise(repo, "spec", feature, { ...next(), grade: "minor", ...(depends ? { depends } : {}) });
+    };
+
+    verify("draft");
+    const completed = docComplete(repo, "spec", "draft", next());
+    expect(completed.warnings).toEqual([expect.stringMatching(/의존 항목 없이 기획서 전체를 기준으로 걸었다.*doc confirm spec draft --depends/)]);
+    expect(loadDoc(repo, "spec", "draft")?.meta.based_on?.proposal).toEqual({ version: "1.1.0" });
+
+    expect(reviseSpec("update").warnings).toEqual([expect.stringContaining("doc confirm spec update --depends")]);
+    expect(reviseSpec("notify", ["CLI-003"]).warnings).toBeUndefined();
+    // 이미 걸린 기준을 다시 개정할 때는 알리지 않는다.
+    expect(reviseSpec("update").warnings).toBeUndefined();
+  });
+
   it("다른 체인은 거부하고, --restart면 spec의 기획서 기준을 비운다. 의존 항목을 다시 걸 수 있다", async () => {
     const other = proposal("1.1.0", [{ version: "1.0.0", date: "2026-09-01" }, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "다른 체인." }));
     expect(await refusal(importFrom(other))).toMatch(/잇지 않는다.*--restart/s);

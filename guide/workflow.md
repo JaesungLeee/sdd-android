@@ -135,6 +135,7 @@ npx sdd-android doc import proposal https://github.com/{조직}/{저장소}/blob
 
 1. `doc import proposal --restart`가 기획서를 바꾸고 모든 spec의 `based_on.proposal`을 비운다. 본문은 그대로라 spec의 버전과 checklist는 유지된다.
 2. spec마다 판정이 "기준 버전 비어 있음"이 된다. feature마다 `/spec`의 영향 없음 확인으로 새 기획서에서 의존 항목을 다시 고르고 `doc confirm spec <feature> --depends <ID,…>`로 기준을 다시 건다.
+3. 기준이 빈 spec에 `doc confirm`은 `--depends` 없이 거부한다. `doc complete`나 `doc revise`는 의존 항목 없이 기획서 전체를 기준으로 걸고 경고한다. 그 spec은 모든 항목의 개정에 뒤처진 것으로 나오니 `doc confirm --depends`로 고른다.
 
 ## 병합 뒤 정리
 

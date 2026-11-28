@@ -213,6 +213,18 @@ export interface RecordResult {
   grade?: Grade;
   /** 이 기록으로 뒤처진 하위 문서. */
   stale: StaleDoc[];
+  /** 기록은 했지만 사람이 확인할 것. */
+  warnings?: string[];
+}
+
+/**
+ * 비어 있던 기획서 기준을 이 기록이 의존 항목 없이 걸었으면 알린다. 기획서 전체에 의존하는 것이 되어
+ * 모든 항목의 개정에 뒤처진 것으로 나온다. 체인을 새로 시작한 뒤 의존 항목을 다시 고르지 않은 경우다.
+ */
+function unchosenDepends(before: Meta, after: Meta, feature: string): string[] {
+  const base = after.based_on?.proposal;
+  if (before.based_on?.proposal || !base || base.items !== undefined) return [];
+  return [`의존 항목 없이 기획서 전체를 기준으로 걸었다. 모든 항목의 개정에 뒤처진 것으로 나온다. doc confirm spec ${feature} --depends <ID,ID>로 고른다.`];
 }
 
 /** Flow A의 끝. 완료를 기록한다. 에이전트는 완료를 선언할 수 없고 이 명령만 `created`를 만든다. */
@@ -250,7 +262,8 @@ export function docComplete(
   writeHashes(repo, stage, feature, { version, hashes: doc.current });
   if (checklist && feature) stampChecklist(repo, feature, checklist, version);
 
-  return { version, stale: staleDocs(repo, stage, feature) };
+  const warnings = stage === "spec" && feature ? unchosenDepends(doc.meta, meta, feature) : [];
+  return { version, stale: staleDocs(repo, stage, feature), ...(warnings.length > 0 ? { warnings } : {}) };
 }
 
 /** 작성 중에 상위 문서가 개정됐으면 완료를 기록하지 않는다. 내용을 맞춘 뒤 doc confirm으로 기준을 올린다. */
@@ -361,7 +374,8 @@ export function docRevise(
   writeHashes(repo, stage, feature, { version, hashes: doc.current });
   if (checklist && feature) stampChecklist(repo, feature, checklist, version);
 
-  return { version, grade, stale: staleDocs(repo, stage, feature) };
+  const warnings = stage === "spec" && feature ? unchosenDepends(doc.meta, meta, feature) : [];
+  return { version, grade, stale: staleDocs(repo, stage, feature), ...(warnings.length > 0 ? { warnings } : {}) };
 }
 
 function lowerFinal(body: string): string {

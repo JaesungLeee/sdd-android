@@ -259,6 +259,7 @@ function formatRecord(result: RecordResult): string {
   for (const stale of result.stale) {
     lines.push(`- ${stale.feature}: ${stale.lower} → ${stale.upper} ${verdictText(stale.verdict)}`);
   }
+  for (const warning of result.warnings ?? []) lines.push(`경고: ${warning}`);
   return lines.join("\n");
 }
 
