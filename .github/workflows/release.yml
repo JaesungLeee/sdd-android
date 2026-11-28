@@ -139,12 +139,14 @@ jobs:
       COMMIT: ${{ needs.detect.outputs.commit }}
     steps:
       # v* 태그는 Ruleset으로 막고 이 App만 우회시킨다
+      # 지난 태그 뒤로 워크플로 파일이 바뀌었으면 태그를 push하는 데 workflows 권한이 든다
       - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
         id: app
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
+          permission-workflows: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.detect.outputs.commit }}
