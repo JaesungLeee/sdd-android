@@ -359,9 +359,18 @@ describe("같은 체인의 갱신", () => {
     expect(verdict("install")).toBe("base-missing");
     expect(check(repo).ok).toBe(true);
 
+    expect(() => docConfirm(repo, "spec", "install")).toThrow(/기획서 기준이 비어 있다.*--depends/);
+    expect(loadDoc(repo, "spec", "install")?.meta.based_on?.proposal).toBeUndefined();
     expect(docConfirm(repo, "spec", "install", { depends: ["CLI-002"] })).toEqual({ updated: ["proposal"], depends: ["CLI-002"] });
     expect(loadDoc(repo, "spec", "install")?.meta.based_on?.proposal).toEqual({ version: "1.1.0", items: ["CLI-002"] });
     expect(verdict("install")).toBe("match");
+    expect(check(repo).ok).toBe(true);
+
+    // 의존하는 항목이 없으면 빈 목록으로 기준만 건다. 항목 밖(*)의 개정에만 뒤처진다.
+    const unrelated = result.cleared.map((cleared) => cleared.spec).find((spec) => !spec.includes("install")) as string;
+    const feature = unrelated.split("/")[2] as string;
+    expect(docConfirm(repo, "spec", feature, { depends: [] })).toEqual({ updated: ["proposal"], depends: [] });
+    expect(loadDoc(repo, "spec", feature)?.meta.based_on?.proposal).toEqual({ version: "1.1.0", items: [] });
     expect(check(repo).ok).toBe(true);
   });
 });
@@ -399,6 +408,15 @@ describe("GitHub 주소", () => {
     expect(requested).toEqual([raw]);
     expect(proposalSource(repo)).toBe(raw);
     expect(formatImport(result)).toContain("raw 주소로 바꿨다");
+  });
+
+  it("받은 내용이 형식에 맞지 않으면 실제로 받은 주소를 알린다", async () => {
+    const page = "https://github.com/gguk/wiki/blob/main/README.md";
+    const raw = "https://raw.githubusercontent.com/gguk/wiki/main/README.md";
+    serve("# 위키\n", raw);
+    const message = await refusal(docImport(repo, page, { fetch: fakeFetch }));
+    expect(message).toContain("frontmatter가 없다");
+    expect(message).toContain(`받은 곳: ${raw} (${page}에서 바꾼 주소)`);
   });
 });
 

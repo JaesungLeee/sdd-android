@@ -416,7 +416,16 @@ export function docConfirm(
   const meta: Meta = { ...doc.meta };
   if (options.depends !== undefined && stage !== "spec") throw new Refusal("의존 항목은 spec에만 적는다");
   const before = meta.based_on ?? {};
-  if (stage === "spec") applyDepends(repo, meta, options.depends);
+  if (stage === "spec") {
+    // 기준이 비어 있는 채로 영향 없음을 기록하면 의존 항목 없이 기획서 전체에 걸린다. 의존 항목을 고르게 한다.
+    const proposal = loadDoc(repo, "proposal");
+    if (!before.proposal && options.depends === undefined && proposal?.meta.status === "created") {
+      throw new Refusal(
+        "spec의 기획서 기준이 비어 있다. 기획서에서 이 spec이 의존하는 항목을 골라 --depends <ID,ID>로 준다. 의존하는 항목이 없으면 --depends \"\"로 준다.",
+      );
+    }
+    applyDepends(repo, meta, options.depends);
+  }
   refreshBases(repo, stage, feature, meta);
   // 의존 항목을 적으면서 비어 있던 기준이 함께 걸리므로, 무엇이 올랐는지는 쓰기 전후의 기준 버전으로 센다.
   const after = meta.based_on ?? {};

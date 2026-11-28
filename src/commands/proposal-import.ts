@@ -254,6 +254,17 @@ function specsToClear(repo: Repo): { feature: string; meta: Meta; body: string; 
   return found;
 }
 
+/** 받은 내용이 거부되면 어디서 받았는지 덧붙인다. 화면 주소를 바꿨으면 실제로 받은 주소가 다르기 때문이다. */
+function withSource<T>(source: ProposalSource, body: () => T): T {
+  try {
+    return body();
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const converted = source.convertedFrom ? ` (${source.convertedFrom}에서 바꾼 주소)` : "";
+    throw new Refusal(`${error.message}\n받은 곳: ${source.location}${converted}`);
+  }
+}
+
 /** 기획서를 출처에서 받아 저장한다. 출처가 없으면 기록된 `proposal.source`를 쓴다. */
 export async function docImport(repo: Repo, sourceArg: string | undefined, options: ImportOptions = {}): Promise<ImportResult> {
   const previousSource = proposalSource(repo);
@@ -262,7 +273,7 @@ export async function docImport(repo: Repo, sourceArg: string | undefined, optio
   const source = resolveSource(raw, options.cwd);
 
   const text = (await readSource(source, options.fetch)).replace(/\r\n?/g, "\n");
-  const checked = validateProposal(text);
+  const checked = withSource(source, () => validateProposal(text));
   const incoming = hashBody("proposal", checked.body);
   const { mode, previous, warnings } = plan(repo, checked, incoming, options.restart === true);
   const clearing = mode === "restart" ? specsToClear(repo) : [];
