@@ -8,7 +8,7 @@ import { BODY, diffHashes, hasItems, isUnchanged, OUTSIDE, sha256, type DocKind,
 import { refuseLegacyProposal } from "../core/legacy.js";
 import { normalizeText } from "../core/normalize.js";
 import { assertNotImported } from "../core/proposal-source.js";
-import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
+import { findStrikethrough, ITEM_ID_PATTERN, splitItems, strikethroughProblem } from "../core/items.js";
 import {
   assertFeatureName,
   docPath,
@@ -126,6 +126,13 @@ function assertNoDuplicateItems(doc: LoadedDoc): void {
   }
 }
 
+/** 기획서 본문에는 지금 기준만 쓴다. 취소선으로 이전 값을 남긴 채 기록하지 않는다. */
+function assertNoStrikethrough(doc: LoadedDoc): void {
+  if (doc.kind !== "proposal") return;
+  const found = findStrikethrough(doc.body);
+  if (found.length > 0) throw new Refusal(`${strikethroughProblem(found)}. 취소선을 지우고 지금의 값만 남긴 뒤 다시 실행한다.`);
+}
+
 export interface DuplicateItem {
   id: string;
   /** 문서에 나온 순서대로의 제목 줄. */
@@ -240,6 +247,7 @@ export function docComplete(
   if (doc.meta.status !== "draft") throw new Refusal("이미 완료된 문서다. 개정은 doc revise로 기록한다.");
   ensureGate(repo, stage, feature, options.acknowledged);
   assertNoDuplicateItems(doc);
+  assertNoStrikethrough(doc);
 
   const meta: Meta = { ...doc.meta };
   assertBasesCurrent(repo, stage, feature, doc);
@@ -345,6 +353,7 @@ export function docRevise(
   if (isUnchanged(diff)) throw new Refusal("바뀐 곳이 없다. 기록할 개정이 없다.");
   ensureGate(repo, stage, feature, options.acknowledged);
   assertNoDuplicateItems(doc);
+  assertNoStrikethrough(doc);
 
   let grade: Grade;
   let items: Record<string, Grade> | undefined;

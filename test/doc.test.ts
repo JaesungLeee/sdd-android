@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { check } from "../src/commands/check.js";
 import { docChanges, docChecklist, docComplete, docConfirm, docNew, docRevise } from "../src/commands/doc.js";
 import { stageGate } from "../src/commands/gate.js";
 import { hookWrite } from "../src/commands/hook.js";
@@ -314,5 +315,38 @@ describe("status", () => {
       checklist: { status: "pass", checked: 2, total: 2 },
       tasks: { done: 0, total: 1 },
     });
+  });
+});
+
+describe("기획서 본문의 취소선", () => {
+  const strike = (text: string) => text.replace("설치한다.", "~~수동으로~~ 설치한다.");
+  const warnings = () => check(repo).problems.filter((problem) => problem.level === "warn" && problem.message.includes("취소선"));
+
+  it("완료를 기록하지 않고, check는 경고한다", () => {
+    docNew(repo, "proposal", undefined, next());
+    edit("proposal", undefined, strike);
+    expect(() => docComplete(repo, "proposal", undefined, next())).toThrow(/취소선이 있다: "~~수동으로~~"/);
+    expect(loadDoc(repo, "proposal")?.meta.status).toBe("draft");
+    expect(warnings()).toEqual([{ level: "warn", where: "docs/project-proposal.md", message: expect.stringContaining("개정 기록") }]);
+  });
+
+  it("개정을 기록하지 않는다. 지우면 기록한다", () => {
+    docNew(repo, "proposal", undefined, next());
+    docComplete(repo, "proposal", undefined, next());
+    edit("proposal", undefined, (text) => strike(text).replace("갱신한다.", "<del>매일</del> 매주 갱신한다."));
+    const grades = { "CLI-001": "minor", "CLI-002": "minor" } as const;
+    expect(() => docRevise(repo, "proposal", undefined, { ...next(), grades })).toThrow(/"~~수동으로~~", "<del>"/);
+    expect(loadDoc(repo, "proposal")?.meta.version).toBe("1.0.0");
+
+    edit("proposal", undefined, (text) => text.replace("~~수동으로~~ ", "").replace("<del>매일</del> ", ""));
+    expect(docRevise(repo, "proposal", undefined, { ...next(), grades: { "CLI-002": "minor" } }).version).toBe("1.1.0");
+    expect(warnings()).toEqual([]);
+  });
+
+  it("다른 문서의 취소선은 보지 않는다", () => {
+    docNew(repo, "constitution", undefined, next());
+    edit("constitution", undefined, (text) => text.replace("내용", "~~옛 내용~~"));
+    expect(docComplete(repo, "constitution", undefined, next()).version).toBe("1.0.0");
+    expect(warnings()).toEqual([]);
   });
 });

@@ -117,7 +117,7 @@ figma:
 - 환경: Node.js 22 이상.
 - 옛 이름: `docs/prd.md`, `.sdd-android/hashes/prd.md.hash`, spec의 `based_on.prd`가 남아 있으면 오류, `.claude/skills/<접두사->prd/`가 남아 있으면 경고. `npx sdd-android@latest upgrade`가 옮긴다. `status`와 `gate`도 맨 위에 같은 곳을 알린다.
 - 설치: 설치 기록이 있는지, 기록된 파일이 모두 있는지(없으면 오류), 설치한 뒤 바뀌었는지(경고). 설치 기록이 없으면 아래의 Figma, OpenAPI, 구현 단계 점검은 하지 않는다.
-- 문서: frontmatter 형식, `status`와 `version`, 개정 기록의 순서, 기준 버전이 상위의 개정 기록에 있는지, 의존 항목의 ID, 항목 ID의 중복, 미기록 변경, 해시 파일의 버전.
+- 문서: frontmatter 형식, `status`와 `version`, 개정 기록의 순서, 기준 버전이 상위의 개정 기록에 있는지, 의존 항목의 ID, 항목 ID의 중복, 미기록 변경, 해시 파일의 버전. 기획서 본문에 취소선이 있으면 경고.
 - spec: 완료된 spec의 checklist가 `pass`이고 지금의 본문을 검증한 것인지.
 - breakdown: 작업 줄의 형식, 작업마다 경로가 있는지, `until`이 가리키는 작업이 있고 테스트 작업이 그보다 앞에 있는지, 마지막 확인 줄의 상태.
 - Figma: spec에 Figma 줄이 있는 feature가 있는데 개인 설정이 없으면 경고.

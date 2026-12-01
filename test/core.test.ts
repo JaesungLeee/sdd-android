@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatDoc, formatMeta, parseDoc, type Meta } from "../src/core/frontmatter.js";
 import { diffHashes, formatHashFile, hashBody, hashSource, isUnchanged, parseHashFile } from "../src/core/hash.js";
-import { splitItems } from "../src/core/items.js";
+import { findStrikethrough, splitItems, strikethroughProblem } from "../src/core/items.js";
 import { normalizeText } from "../src/core/normalize.js";
 import { openRepo, type Repo } from "../src/core/repo.js";
 import { bumpVersion, compareVersions, gradeBetween, maxGrade } from "../src/core/version.js";
@@ -301,5 +301,42 @@ describe("항목 끝의 구분선", () => {
   it("구분선은 항목 밖에 남는다", () => {
     expect(splitItems(head + tail).outside).toContain("---");
     expect(splitItems(head + tail).items.get("A-001")).toBe("### [A-001] 하나\n\n내용");
+  });
+});
+
+describe("findStrikethrough", () => {
+  it("취소선 네 가지를 나온 순서대로 찾는다", () => {
+    const body = "만료는 ~~3일~~ 7일이다.\n\n<del>옛 값</del>, <S>옛 값</S>, <strike class=\"x\">옛 값</strike>\n";
+    expect(findStrikethrough(body)).toEqual(["~~3일~~", "<del>", "<S>", '<strike class="x">']);
+  });
+
+  it("주석, 코드 블록, 인라인 코드 안은 보지 않는다", () => {
+    const body = [
+      "<!-- ~~한 줄 주석~~ -->",
+      "<!--",
+      "    ~~여러 줄 주석~~ <del>",
+      "-->",
+      "```",
+      "~~코드 블록~~",
+      "```",
+      "~~~",
+      "<s>물결표 펜스</s>",
+      "~~~",
+      "표기 `~~a~~`와 ``<del>``는 글자 그대로 보인다.",
+    ].join("\n");
+    expect(findStrikethrough(body)).toEqual([]);
+  });
+
+  it("물결표 하나, 짝이 없는 물결표 둘, 이름이 s로 시작하는 태그는 취소선이 아니다", () => {
+    const body = "하루 3~5개를 추천한다.\n\n~~ 뒤에 짝이 없다\n\n<strong>중요</strong> <span>보통</span> <sup>1</sup>\n";
+    expect(findStrikethrough(body)).toEqual([]);
+  });
+
+  it("코드 블록이 닫힌 뒤의 취소선은 찾는다", () => {
+    expect(findStrikethrough("```\n~~안~~\n```\n~~밖~~\n")).toEqual(["~~밖~~"]);
+  });
+
+  it("안내에는 세 곳까지 보이고 나머지는 수로 적는다", () => {
+    expect(strikethroughProblem(["~~a~~", "~~b~~", "~~c~~", "~~d~~"])).toMatch(/^본문에 취소선이 있다: "~~a~~", "~~b~~", "~~c~~" 외 1곳\./);
   });
 });

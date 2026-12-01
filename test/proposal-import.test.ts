@@ -506,3 +506,51 @@ describe("출처가 없는 레포", () => {
     expect(staleDocs(repo, "proposal", undefined)).toEqual([]);
   });
 });
+
+describe("본문의 취소선", () => {
+  it("거부하지 않고 저장한 뒤 상위에서 고치라고 경고한다. check도 경고한다", async () => {
+    const result = await importFrom(proposal("1.0.0", [R1], body({ one: "~~수동으로~~ 설치한다." })));
+    expect(result.mode).toBe("new");
+    expect(result.warnings).toEqual([expect.stringMatching(/취소선이 있다: "~~수동으로~~".*상위의 기획서에서 고친다$/)]);
+    expect(formatImport(result)).toContain("경고:\n- 본문에 취소선이 있다");
+    const { ok, problems } = check(repo);
+    expect(ok).toBe(true);
+    expect(problems).toContainEqual({ level: "warn", where: "docs/project-proposal.md", message: expect.stringContaining("취소선") });
+  });
+
+  it("주석과 코드 블록 안의 취소선은 알리지 않는다", async () => {
+    const result = await importFrom(proposal("1.0.0", [R1], body({ one: "<!-- ~~옛 값~~ -->\n\n```\n~~예시~~\n```\n\n하루 3~5개를 설치한다." })));
+    expect(result.warnings).toEqual([]);
+  });
+});
+
+describe("상위의 개정 기록 안내", () => {
+  const NOTE = "상위에 개정 기록(변경 설명)이 있으면 함께 확인한다";
+  const V2 = proposal("1.1.0", [R1, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "설치하고 알린다." }));
+
+  it("새로 가져오면 알리지 않는다", async () => {
+    expect(formatImport(await importFrom(V1))).not.toContain(NOTE);
+  });
+
+  it("같은 체인으로 갱신하면 알린다", async () => {
+    await importFrom(V1);
+    const result = await importFrom(V2);
+    expect(result.mode).toBe("update");
+    expect(formatImport(result)).toContain(`${NOTE}. 바뀐 문장은 git diff로 본다`);
+  });
+
+  it("체인을 새로 시작하면 알린다", async () => {
+    await importFrom(V1);
+    const other = proposal("1.1.0", [{ version: "1.0.0", date: "2026-09-01" }, { version: "1.1.0", date: "2026-10-05", items: { "CLI-001": "minor" } }], body({ one: "다른 체인." }));
+    const result = await importFrom(other, { restart: true });
+    expect(result.mode).toBe("restart");
+    expect(formatImport(result)).toContain(NOTE);
+  });
+
+  it("같은 것이면 알리지 않는다", async () => {
+    await importFrom(V1);
+    const result = await importFrom(V1);
+    expect(result.mode).toBe("unchanged");
+    expect(formatImport(result)).not.toContain(NOTE);
+  });
+});

@@ -2,7 +2,7 @@ import path from "node:path";
 import type { BasedOn, Meta, Revision } from "../core/frontmatter.js";
 import { parseDoc } from "../core/frontmatter.js";
 import { diffHashes, hashBody, isUnchanged, OUTSIDE, type Hashes } from "../core/hash.js";
-import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
+import { findStrikethrough, ITEM_ID_PATTERN, splitItems, strikethroughProblem } from "../core/items.js";
 import {
   proposalConfigProblem,
   proposalSource,
@@ -285,6 +285,9 @@ export async function docImport(repo: Repo, sourceArg: string | undefined, optio
   const checked = withSource(source, () => validateProposal(text));
   const incoming = hashBody("proposal", checked.body);
   const { mode, previous, warnings } = withSource(source, () => plan(repo, checked, incoming, options.restart === true));
+  // 작성 규칙이라 거부하지 않고 알린다. 받은 기획서는 레포 안에서 고치지 않으므로 상위에서 고친다.
+  const struck = findStrikethrough(checked.body);
+  if (struck.length > 0) warnings.push(`${strikethroughProblem(struck)}. 상위의 기획서에서 고친다`);
   const clearing = mode === "restart" ? specsToClear(repo) : [];
   const record = source.kind === "url" && previousSource !== source.location;
   if (record) {
@@ -328,6 +331,9 @@ export async function docImport(repo: Repo, sourceArg: string | undefined, optio
   };
 }
 
+/** 바뀐 항목은 ID로, 문장의 차이는 git diff로 본다. 무엇이 무엇으로 바뀌었는지의 설명은 상위가 따로 남긴다. */
+const REVISION_NOTE = "상위에 개정 기록(변경 설명)이 있으면 함께 확인한다. 바뀐 문장은 git diff로 본다";
+
 const MODE_TEXT: Record<ImportResult["mode"], string> = {
   new: "새로 가져왔다",
   update: "같은 체인의 다음 버전으로 갱신했다",
@@ -360,6 +366,7 @@ export function formatImport(result: ImportResult): string {
       for (const stale of result.stale) lines.push(`- ${stale.feature}: ${stale.lower} → ${stale.upper} ${verdictText(stale.verdict)}`);
     }
   }
+  if (result.mode === "update" || result.mode === "restart") lines.push(REVISION_NOTE);
   if (result.cleared.length > 0) {
     lines.push("기획서 기준을 비운 spec. feature마다 /spec의 영향 없음 확인으로 의존 항목을 다시 고른다:");
     for (const cleared of result.cleared) {
