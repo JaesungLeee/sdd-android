@@ -83,3 +83,35 @@ export function splitItems(body: string): ItemSplit {
     ),
   };
 }
+
+const COMMENT = /<!--[\s\S]*?-->/g;
+const INLINE_CODE = /(`+).*?\1/g;
+const STRIKE = /~~(?=\S).+?~~|<(?:del|s|strike)\b[^>]*>/gi;
+
+/**
+ * 본문의 취소선(`~~텍스트~~`, `<del>`, `<s>`, `<strike>`)을 찾아 나온 순서대로 돌려준다.
+ * 주석, 코드 블록, 인라인 코드 안은 보지 않는다. 화면에 취소선으로 보이지 않기 때문이다.
+ * 펜스(`~~~`)와 물결표 하나(`3~5개`)는 취소선이 아니다.
+ */
+export function findStrikethrough(body: string): string[] {
+  const found: string[] = [];
+  let fence: string | null = null;
+  for (const line of body.replace(/\r\n?/g, "\n").replace(COMMENT, "").split("\n")) {
+    const fenceMatch = FENCE.exec(line);
+    if (fenceMatch) {
+      if (fence === null) fence = fenceMatch[1] ?? null;
+      else if (fence === fenceMatch[1]) fence = null;
+      continue;
+    }
+    if (fence !== null) continue;
+    found.push(...(line.replace(INLINE_CODE, "").match(STRIKE) ?? []));
+  }
+  return found;
+}
+
+/** 취소선을 찾았을 때의 안내. 기획서 본문은 지금 기준만 쓴다. */
+export function strikethroughProblem(found: string[]): string {
+  const shown = found.slice(0, 3).map((text) => `"${text}"`).join(", ");
+  const more = found.length > 3 ? ` 외 ${found.length - 3}곳` : "";
+  return `본문에 취소선이 있다: ${shown}${more}. 본문에는 지금 기준만 쓰고, 무엇이 바뀌었는지는 개정 기록에 남긴다`;
+}

@@ -3,7 +3,7 @@ import path from "node:path";
 import { FINAL_ID, liveTasks, parseTasks, validateTasks } from "../core/breakdown.js";
 import { RELATIONS } from "../core/chain.js";
 import { BODY, hasItems, OUTSIDE, type DocKind } from "../core/hash.js";
-import { ITEM_ID_PATTERN, splitItems } from "../core/items.js";
+import { findStrikethrough, ITEM_ID_PATTERN, splitItems, strikethroughProblem } from "../core/items.js";
 import { legacyNames, UPGRADE_HINT } from "../core/legacy.js";
 import { LOCAL_CONFIG_FILE, readLocalConfig } from "../core/local-config.js";
 import { hashContent, readManifest } from "../core/manifest.js";
@@ -211,6 +211,11 @@ function checkDoc(repo: Repo, doc: LoadedDoc, add: Add): void {
       const dependents = duplicate.dependents.length > 0 ? ` 이 ID에 의존하는 문서: ${duplicate.dependents.join(", ")}` : "";
       add("error", where, `항목 ID가 중복됐다: ${duplicate.id}. 그 단계를 다시 실행해 들어온 쪽에 새 번호를 준다.${dependents}`);
     }
+  }
+  // 판정을 깨지 않는 작성 규칙이라 경고다. 이 규칙 전에 기록했거나 가져온 기획서는 레포 안에서 고칠 수 없다.
+  if (doc.kind === "proposal") {
+    const found = findStrikethrough(doc.body);
+    if (found.length > 0) add("warn", where, strikethroughProblem(found));
   }
   if (meta.status !== "created") return;
 
